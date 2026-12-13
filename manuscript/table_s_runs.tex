@@ -1,36 +1,52 @@
 \begin{longtable}{llrrrrr}
-\caption{All training runs (final model version v3).}\label{tab:s_runs}\\
+\caption{All training runs (model version v4).}\label{tab:s_runs}\\
 \toprule
-\textbf{Run} & \textbf{Steps} & \textbf{Reward config} & \textbf{Final val. cost} & \textbf{Best val. cost} & \textbf{Change, last 50k (\%)} & \textbf{Wall (min)}\\
+\textbf{Run} & \textbf{Steps} & \textbf{Config} & \textbf{Final val. cost} & \textbf{Best val. cost} & \textbf{Change, last 50k (\%)} & \textbf{Wall (min)}\\
 \midrule
 \endhead
-ppo\_main\_s0 & 400k & nominal & 136.8 & 136.6 & 0.1 & 27 \\
-ppo\_main\_s1 & 400k & nominal & 138.3 & 138.3 & 1.0 & 27 \\
-ppo\_main\_s2 & 400k & nominal & 136.8 & 136.8 & 0.8 & 36 \\
-ppo\_main\_s3 & 400k & nominal & 136.5 & 136.4 & 0.0 & 36 \\
-ppo\_main\_s4 & 400k & nominal & 140.2 & 139.6 & 0.2 & 27 \\
-ppo\_noDeg\_s0 & 200k & {'w\_deg': 0.0} & 137.5 & 135.8 & 0.4 & 12 \\
-ppo\_noDeg\_s1 & 200k & {'w\_deg': 0.0} & 155.4 & 155.4 & 5.3 & 12 \\
-ppo\_noDeg\_s2 & 200k & {'w\_deg': 0.0} & 138.2 & 137.1 & 3.1 & 12 \\
-ppo\_noF\_s0 & 200k & {'w\_f': 0.0, 'w\_tie': 0.0} & 81.0 & 80.2 & 0.4 & 13 \\
-ppo\_noF\_s1 & 200k & {'w\_f': 0.0, 'w\_tie': 0.0} & 81.3 & 81.3 & 0.7 & 14 \\
-ppo\_noF\_s2 & 200k & {'w\_f': 0.0, 'w\_tie': 0.0} & 81.8 & 80.0 & 0.8 & 12 \\
-ppo\_noOV\_s0 & 200k & {'w\_ov': 0.0} & 143.4 & 142.8 & 7.8 & 29 \\
-ppo\_noOV\_s1 & 200k & {'w\_ov': 0.0} & 153.8 & 153.8 & 9.0 & 22 \\
-ppo\_noOV\_s2 & 200k & {'w\_ov': 0.0} & 144.3 & 143.8 & 11.4 & 14 \\
-ppo\_ref200\_s0 & 200k & nominal & 143.3 & 142.1 & 4.9 & 25 \\
-ppo\_ref200\_s1 & 200k & nominal & 161.9 & 161.9 & 4.0 & 29 \\
-ppo\_ref200\_s2 & 200k & nominal & 144.7 & 144.2 & 10.8 & 23 \\
-ppo\_squash\_s0 & 200k & nominal, squashed & 178.2 & 177.7 & 0.2 & 15 \\
-ppo\_squash\_s1 & 200k & nominal, squashed & 178.5 & 178.2 & 0.4 & 14 \\
-ppo\_squash\_s2 & 200k & nominal, squashed & 177.9 & 177.5 & 0.0 & 27 \\
-ppo\_wF2\_s0 & 200k & {'w\_f': 2.0} & 119.3 & 119.3 & 4.8 & 19 \\
-ppo\_wF2\_s1 & 200k & {'w\_f': 2.0} & 126.2 & 126.2 & 0.7 & 12 \\
-ppo\_wF8\_s0 & 200k & {'w\_f': 8.0} & 219.6 & 218.3 & 0.4 & 12 \\
-ppo\_wF8\_s1 & 200k & {'w\_f': 8.0} & 217.7 & 217.7 & 4.3 & 12 \\
-ppo\_wV100\_s0 & 200k & {'w\_v': 100.0} & 213.5 & 213.0 & 0.0 & 12 \\
-ppo\_wV100\_s1 & 200k & {'w\_v': 100.0} & 213.2 & 213.2 & 1.7 & 19 \\
-ppo\_wV25\_s0 & 200k & {'w\_v': 25.0} & 114.4 & 114.2 & 0.1 & 12 \\
-ppo\_wV25\_s1 & 200k & {'w\_v': 25.0} & 113.2 & 113.0 & 1.8 & 12 \\
+ppo\_gsdeonly\_s0 & 400k & nominal, gSDE only & 178.4 & 178.4 & 0.0 & 23 \\
+ppo\_gsdeonly\_s1 & 400k & nominal, gSDE only & 172.3 & 171.8 & 0.6 & 23 \\
+ppo\_gsdeonly\_s2 & 400k & nominal, gSDE only & 180.2 & 178.4 & 0.0 & 22 \\
+ppo\_main\_s0 & 400k & nominal & 144.7 & 144.4 & 0.3 & 33 \\
+ppo\_main\_s1 & 400k & nominal & 144.0 & 143.7 & 0.1 & 33 \\
+ppo\_main\_s2 & 400k & nominal & 145.8 & 145.5 & 0.1 & 20 \\
+ppo\_main\_s3 & 400k & nominal & 145.7 & 145.6 & 0.3 & 20 \\
+ppo\_main\_s4 & 400k & nominal & 143.7 & 143.6 & 0.3 & 19 \\
+ppo\_noDeg\_s0 & 400k & \{w\_deg: 0\} & 139.8 & 139.4 & 0.3 & 40 \\
+ppo\_noDeg\_s1 & 400k & \{w\_deg: 0\} & 139.1 & 138.8 & 0.1 & 23 \\
+ppo\_noDeg\_s2 & 400k & \{w\_deg: 0\} & 140.7 & 140.4 & 0.1 & 23 \\
+ppo\_noDeg\_s3 & 400k & \{w\_deg: 0\} & 140.5 & 140.5 & 0.3 & 20 \\
+ppo\_noDeg\_s4 & 400k & \{w\_deg: 0\} & 138.8 & 138.6 & 0.3 & 19 \\
+ppo\_noF\_s0 & 400k & \{w\_f: 0, w\_tie: 0\} & 58.4 & 58.0 & 0.2 & 30 \\
+ppo\_noF\_s1 & 400k & \{w\_f: 0, w\_tie: 0\} & 58.5 & 58.0 & 0.0 & 30 \\
+ppo\_noF\_s2 & 400k & \{w\_f: 0, w\_tie: 0\} & 58.5 & 58.4 & 0.8 & 37 \\
+ppo\_noF\_s3 & 400k & \{w\_f: 0, w\_tie: 0\} & 58.9 & 58.9 & 0.5 & 36 \\
+ppo\_noF\_s4 & 400k & \{w\_f: 0, w\_tie: 0\} & 58.2 & 58.0 & 1.2 & 40 \\
+ppo\_noOV\_s0 & 400k & \{w\_ov: 0\} & 144.6 & 144.3 & 0.2 & 19 \\
+ppo\_noOV\_s1 & 400k & \{w\_ov: 0\} & 143.9 & 143.7 & 0.1 & 20 \\
+ppo\_noOV\_s2 & 400k & \{w\_ov: 0\} & 145.6 & 145.3 & 0.2 & 22 \\
+ppo\_noOV\_s3 & 400k & \{w\_ov: 0\} & 145.9 & 145.7 & 0.2 & 22 \\
+ppo\_noOV\_s4 & 400k & \{w\_ov: 0\} & 143.8 & 143.6 & 0.3 & 22 \\
+ppo\_nodelta\_s0 & 400k & \{obs\_dist\_scale: false\} & 144.7 & 144.3 & 0.1 & 23 \\
+ppo\_nodelta\_s1 & 400k & \{obs\_dist\_scale: false\} & 144.8 & 144.2 & 0.2 & 22 \\
+ppo\_nodelta\_s2 & 400k & \{obs\_dist\_scale: false\} & 145.4 & 144.9 & 0.1 & 23 \\
+ppo\_squash\_s0 & 400k & nominal, squash+gSDE & 165.1 & 164.7 & 0.3 & 22 \\
+ppo\_squash\_s1 & 400k & nominal, squash+gSDE & 160.7 & 159.4 & 0.2 & 22 \\
+ppo\_squash\_s2 & 400k & nominal, squash+gSDE & 162.1 & 160.5 & 0.8 & 23 \\
+ppo\_squashonly\_s0 & 400k & nominal, squash only & 155.7 & 155.6 & 0.6 & 23 \\
+ppo\_squashonly\_s1 & 400k & nominal, squash only & 155.7 & 155.0 & 0.2 & 23 \\
+ppo\_squashonly\_s2 & 400k & nominal, squash only & 156.9 & 156.5 & 0.0 & 23 \\
+ppo\_wF2\_s0 & 400k & \{w\_f: 2\} & 103.4 & 103.0 & 0.1 & 23 \\
+ppo\_wF2\_s1 & 400k & \{w\_f: 2\} & 102.8 & 102.3 & 0.0 & 22 \\
+ppo\_wF2\_s2 & 400k & \{w\_f: 2\} & 103.8 & 103.6 & 0.2 & 22 \\
+ppo\_wF8\_s0 & 400k & \{w\_f: 8\} & 227.6 & 227.2 & 0.0 & 24 \\
+ppo\_wF8\_s1 & 400k & \{w\_f: 8\} & 226.4 & 226.2 & 0.1 & 24 \\
+ppo\_wF8\_s2 & 400k & \{w\_f: 8\} & 228.0 & 227.7 & 0.2 & 23 \\
+ppo\_wV100\_s0 & 400k & \{w\_v: 100\} & 197.7 & 197.3 & 0.0 & 23 \\
+ppo\_wV100\_s1 & 400k & \{w\_v: 100\} & 197.2 & 196.3 & 0.1 & 23 \\
+ppo\_wV100\_s2 & 400k & \{w\_v: 100\} & 199.8 & 199.4 & 0.4 & 22 \\
+ppo\_wV25\_s0 & 400k & \{w\_v: 25\} & 118.0 & 117.7 & 0.0 & 24 \\
+ppo\_wV25\_s1 & 400k & \{w\_v: 25\} & 117.3 & 117.2 & 0.1 & 25 \\
+ppo\_wV25\_s2 & 400k & \{w\_v: 25\} & 118.1 & 117.9 & 0.2 & 25 \\
 \bottomrule
 \end{longtable}

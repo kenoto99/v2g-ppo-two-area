@@ -1,0 +1,32 @@
+\begin{table*}[!t]
+\caption{Vehicle-level validation on the 30 test days with three fleet draws per day (300 heterogeneous vehicles per feeder; closed loop, the controller keeps the aggregate interface). Upper rows: departure-aware allocation (the energy of every vehicle's next trip is protected, vehicles that leave within the hour give no upward reserve, and charging goes first to vehicles that still lack their trip energy). The committed reserve is the aggregate decision, the deliverable reserve is the sum of the per-vehicle headroom after the set-point allocation. Trip energy is unmet when a vehicle departs with less energy than its trip needs; the UC column gives the level of the fleet sampling itself. Lower rows: naive allocation in proportion to the headroom, protecting only vehicles that leave within the hour. UC dispatches no set-point and commits no reserve, so those rows are left blank. PPO values are means over five seeds ($\pm$ standard deviation across seeds).}
+\label{tab:vehicle}
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lccccc}
+\toprule
+\textbf{Quantity} & \textbf{UC} & \textbf{RB} & \textbf{DAO} & \textbf{JMPC} & \textbf{PPO}\\
+\midrule
+Cost, aggregate plant & 477.2 & 264.7 & 158.0 & 139.4 & 143.6 $\pm$ 0.7 \\
+Cost, vehicle-level plant & 399.0 & 272.6 & 170.2 & 160.7 & 162.1 $\pm$ 0.3 \\
+UV, aggregate / vehicle-level (p.u.$\cdot$h) & 7.40 / 5.89 & 3.44 / 3.55 & 1.28 / 1.50 & 1.01 / 1.39 & 1.10 / 1.40 \\
+Mean nadir, aggregate / vehicle-level (mHz) & 54.4 / 54.4 & 50.5 / 50.9 & 51.0 / 51.4 & 49.1 / 50.0 & 48.8 / 50.1 \\
+Committed upward reserve (MW) & -- & 14.1 & 12.9 & 20.7 & 23.6 $\pm$ 0.5 \\
+Deliverable upward reserve (MW) & -- & 11.7 & 9.5 & 14.1 & 14.6 $\pm$ 0.7 \\
+Area-hours with upward shortfall (\%) & -- & 47.5 & 42.1 & 60.5 & 57.8 $\pm$ 4.7 \\
+Deliverable/committed upward ratio, all hours & -- & 0.674 & 0.725 & 0.620 & 0.592 $\pm$ 0.047 \\
+Deliverable/committed upward ratio, 17--22 h & -- & 0.361 & 0.272 & 0.296 & 0.198 $\pm$ 0.009 \\
+Deliverable/committed upward ratio, lowest-SoC quartile & -- & 0.750 & 0.539 & 0.440 & 0.352 $\pm$ 0.023 \\
+Area-hours with downward shortfall (\%) & -- & 10.2 & 12.8 & 20.8 & 26.8 $\pm$ 4.0 \\
+Set-point shortfall (MWh/day, area level) & -- & 17.99 & 22.95 & 39.30 & 38.86 $\pm$ 7.21 \\
+Set-point shortfall (\% of scheduled energy) & -- & 4.6 & 6.1 & 9.8 & 8.9 $\pm$ 1.5 \\
+Vehicle-level unmet trip energy (MWh/day, area level) & 0.05 & 8.87 & 1.12 & 0.83 & 0.80 $\pm$ 0.11 \\
+Fleet SoC standard deviation, mean over hours & 0.143 & 0.146 & 0.138 & 0.142 & 0.147 $\pm$ 0.002 \\
+\emph{Naive allocation:} cost & 399.0 & 272.3 & 169.1 & 158.1 & 159.3 $\pm$ 0.4 \\
+\emph{Naive allocation:} area-hours with upward shortfall (\%) & -- & 27.9 & 24.9 & 34.3 & 39.2 $\pm$ 4.3 \\
+\emph{Naive allocation:} deliverable/committed upward ratio, 17--22 h & -- & 0.632 & 0.547 & 0.569 & 0.438 $\pm$ 0.028 \\
+\emph{Naive allocation:} unmet trip energy (MWh/day, area level) & 0.05 & 14.94 & 22.09 & 22.48 & 21.65 $\pm$ 1.44 \\
+\bottomrule
+\end{tabular}
+\end{table*}

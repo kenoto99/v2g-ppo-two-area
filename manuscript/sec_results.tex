@@ -18,7 +18,28 @@ deviation of \ValDfSim~Hz and a tie-line change of \ValTieSim~MW, equal
 to the closed-form values $-\Delta P_L f_0/(B_1+B_2)=\ValDfTh$~Hz and
 $-\Delta P_LB_2P_r/(B_1+B_2)=\ValTieTh$~MW. With AGC active, both
 quantities return to zero, and the inter-area mode lies near
-\ValMode~Hz. The verification scripts are part of the released code.
+\ValMode~Hz. The asymmetric droop is checked for mirror symmetry (a
+positive load step with upward reserves gives the same nadir as a
+negative step with the same downward reserves) and the delay for
+monotone degradation of the nadir.
+
+The dispatch layer is verified on every evaluated hour of every
+controller rather than on examples. Over all test and stress days of
+all controllers, the energy balance \eqref{eq:energy} closes to within
+$\RegClosureMax$~MWh; the scheduled plus droop power never exceeds the
+charger or energy limits (largest excess \PwExcessMaxAll~MW); no
+SoC-limit violation is caused by regulation (\EViolMaxAll~MWh); the
+largest shortfall against the terminal requirement is
+\ReqShortMaxAll~MWh, which is the residual that the regulation energy
+of an hour can leave and is recovered by the forced charging of the
+next hour; and the largest branch loading is \IloadMaxAll{} of the
+rating. Re-solving the power flow at $P^{\mathrm{set}}\pm R$ for every
+committed reserve of the stored representative-day traces confirms
+that full activation keeps every bus inside 0.95 to 1.05~p.u.\ and
+every branch below its rating. The verification script
+(\texttt{scripts/verify\_all.py}) runs these checks together with the
+physics tests, recomputes every number quoted below from the raw
+result files, and is part of the released code.
 
 \subsection{Training Behavior}
 \label{sec:training}
@@ -26,16 +47,19 @@ quantities return to zero, and the inter-area mode lies near
 Fig.~\ref{fig:learning} shows the daily cost on the training episodes
 and on the ten validation days for the \NSeed{} seeds. Every seed is below
 the validation cost of the rule-based controller at the second
-evaluation (6144 steps) and falls below that of the day-ahead
-optimization between \CrossDAOLo{} and \CrossDAOHi{} steps. Over the
+evaluation (6144 steps), falls below that of the day-ahead
+optimization between \CrossDAOLo{} and \CrossDAOHi{} steps, and
+plateaus from about \PlateauStepK\,000 steps (the first
+evaluation after which every seed stays within 2\% of its final
+validation cost). Over the
 final 50\,000 steps, the validation cost of every seed changes by at
 most \ConvChangePct\%, which satisfies the convergence criterion of
 Section~\ref{sec:control}. The final validation cost is
 \FinalValCost~$\pm$~\FinalValCostSd{} across seeds, compared with
-\ValDAO{} for DAO, \ValRB{} for RB, and \ValUC{} for UC on the same
-days. The narrow seed-to-seed spread indicates that the result does not
-depend on a favorable initialization. Training one seed takes about
-\TrainMin~min on a single CPU core.
+\ValJMPC{} for JMPC, \ValDAO{} for DAO, \ValRB{} for RB, and \ValUC{}
+for UC on the same days. The narrow seed-to-seed spread indicates that
+the result does not depend on a favorable initialization. Training one
+seed takes about \TrainMin~min on a single CPU core.
 
 \begin{figure}[!t]
 \centering
@@ -49,357 +73,320 @@ with the benchmark costs on the validation days.}
 \subsection{Performance on Held-Out Test Days}
 \label{sec:testres}
 
-Table~\ref{tab:test} summarizes the 30 test days. PPO attains a mean
-daily performance cost of \TPPOCost{} (the dimensionless weighted
-penalty of \eqref{eq:cost}, not a monetary cost), which is \TRedCostDAO\% lower than DAO,
-\TRedCostRB\% lower than RB, and \TRedCostUC\% lower than UC. The
-seed-averaged PPO cost is lower than that of DAO on \TWinsDAO{} of the
-30 days and lower than that of RB and UC on \TWinsRB{} and \TWinsUC{}
-days, respectively, and the paired Wilcoxon signed-rank test on the seed-averaged
-daily costs gives $p=\TPDAO$ against each benchmark.
+Table~\ref{tab:test} summarizes the 30 test days for the six
+controllers; all costs are the dimensionless performance cost of
+\eqref{eq:cost}. Read from left to right, the benchmark ladder
+separates the sources of improvement. Moving from the single-service
+day-ahead optimization (DAO, \TDAOCost) to the joint day-ahead
+optimization of set-points and reserve shares (JDAO, \TJDAOCost)
+lowers the cost by \LadderJoint{} (\LadderJointPct\%); this is the
+value of deciding both services together with the complete objective,
+obtained with a model and perfect foresight. Re-planning every hour
+from the realized energy (JMPC, \TJMPCCost) adds only
+\LadderLoop{} (\LadderLoopPct\%), because the forecasts are exact in
+this experiment and the realized energy differs from the plan only by
+the regulation energy. The learned policy reaches \TPPOCost{}
+(\TPPOCostSeedSd{} across seeds), which is \TRedCostDAO\% below DAO,
+\TRedCostRB\% below RB and \TRedCostUC\% below UC, and
+\LadderLearnPct\% above JMPC. The seed-averaged PPO cost is lower than
+that of DAO on \TWinsDAO{} of the 30 days ($p=\TPDAO$, paired Wilcoxon
+test on the seed-averaged daily costs) and higher than that of JMPC on
+all but \TWinsJMPC{} days ($p=\TPJMPC$); the mean paired difference to
+JMPC is \TDiffCostJMPC{} with a bootstrap 95\% confidence interval of
+[\TDiffCostJMPCLo, \TDiffCostJMPCHi]. The first conclusion of the
+study is therefore not that reinforcement learning beats optimization.
+It is that the joint coordination of the two services is worth about
+\LadderJointPct\% against a schedule optimized for the feeder alone,
+and that a policy trained once recovers all but \LadderLearnPct\% of
+what a model-based controller with the exact plant model, perfect
+foresight and a 96-variable optimization at every hour achieves,
+while it needs \PpoActMs~ms per decision against \JmpcPlanS~s for the
+day-ahead plan of the MPC and \JmpcActMs~ms for each of its hourly re-plans, and no model or
+solver at run time. Sections~\ref{sec:vehicle} and \ref{sec:robust}
+examine whether the comparison holds when the plant is not the model.
+
+PPO is not the best controller in every metric of
+Table~\ref{tab:test}, and the table should be read with that in mind.
+It has the lowest mean and worst nadir, the lowest RMS frequency
+deviation and RoCoF, and the largest committed upward reserve
+(\TPPOReserveUpMeanMw~MW against \TJMPCReserveUpMeanMw~MW for JMPC),
+which is where its frequency advantage comes from. Its undervoltage
+integral (\TPPOUvPuH~p.u.$\cdot$h) is \TRedUvPuHDAO\% below DAO and
+\TRedUvPuHRB\% below RB but slightly above JDAO and JMPC
+(\TJMPCUvPuH), its scheduled throughput (\TPPOThroughputMwh~MWh) is
+higher than that of every benchmark except UC, and RB records the
+fewest voltage-band violations in area-hours (\TRBViolHours{} against
+\TPPOViolHours{} for PPO) because it leaves shallow violations in many
+hours rather than deep ones in few. The frequency metrics differ
+between the four coordinated controllers by amounts that are small
+against the day-to-day spread (the nadir standard deviation across days
+is about 6~mHz), so the statements above describe averages over
+random disturbance locations and sizes; the paired comparisons are
+what distinguish the controllers.
 
 \input{table_test.tex}
 
 \emph{Voltage.} Uncontrolled charging coincides with the residential
-evening peak and drives the Area~1 voltage down to \TUCVminDay~p.u.\ on
-average, with \TUCUvPuH~p.u.$\cdot$h of integrated undervoltage per
-day. PPO reduces the undervoltage to \TPPOUvPuH~p.u.$\cdot$h, which is
-\TRedUvPuHUC\% below UC, \TRedUvPuHRB\% below RB, and \TRedUvPuHDAO\%
-below DAO, and it lowers the number of violation hours from
-\TDAOViolHours{} with DAO to \TPPOViolHours. Most of the remaining
-violation hours are shallow (a few thousandths of a per unit) on the
-Area~1 feeder. Deeper violations remain in Area~2 between 18:00 and
-21:00, when only a small part of the workplace fleet is still plugged
-in (Fig.~\ref{fig:heatmap}). Overvoltage is rare for all
-controllers on the test days because the Area~2 workplace fleet
-absorbs midday PV; the PPO maximum voltage is \TPPOVmaxDay~p.u.
-These figures describe a reduction in the depth and duration of
-undervoltage, not compliance with the band in every hour: on average
-\TPPOViolHours{} of the 48 area-hours of a day remain outside 0.95 to
-1.05~p.u.\ with PPO, and the daily minimum voltage averages
-\TPPOVminDay~p.u. The feeder itself sets this floor. Its nominal
-Baran--Wu loading already has a minimum voltage of \ValVmin~p.u.\ with
-no EVs and no PV (Section~\ref{sec:verif}), and the plugged-in fleet
-of a residential feeder is smallest exactly during the evening peak.
-Keeping every bus inside the band in every hour would need reactive
-power from the chargers, on-load tap changing, or network
-reinforcement, none of which is part of the V2G decision studied
-here.
+evening peak and drives the Area~1 voltage down to \DayUCVminOne~p.u.\
+on the representative day. All coordinated controllers remove the deep
+undervoltage, and the daily minimum voltage averages \TPPOVminDay~p.u.\
+for PPO and JMPC alike. These figures describe a reduction in the depth
+and duration of undervoltage, not compliance with the band in every
+hour: on average \TPPOViolHours{} of the 48 area-hours of a day remain
+outside 0.95 to 1.05~p.u.\ with PPO and \TJMPCViolHours{} with JMPC.
+The feeder itself sets this floor. Its nominal Baran--Wu loading
+already has a minimum voltage of \ValVmin~p.u.\ with no EVs and no PV,
+and the plugged-in fleet of a residential feeder is smallest exactly
+during the evening peak. Keeping every bus inside the band in every
+hour would need reactive power from the chargers, on-load tap
+changing, or network reinforcement, none of which is part of the V2G
+decision studied here. Overvoltage is rare for every controller
+because the Area~2 workplace fleet absorbs midday PV.
 
-\emph{Frequency.} PPO holds an average of \TPPOReserveMeanMw~MW of V2G
-reserve across both areas, against \TRBReserveMeanMw~MW for RB and \TDAOReserveMeanMw~MW for DAO,
-which hold a fixed 30\% share. The mean hourly nadir falls from
-\TUCNadirMeanHz~mHz with UC to \TPPONadirMeanHz~mHz, and it is
-\TRedNadirMeanHzDAO\% lower than with DAO. The maximum RoCoF decreases
-by \TRedRocofMaxUC\% relative to UC. These gains are modest in absolute
-terms because the V2G reserve is a small fraction of the 500-MW area
-base and the governors respond within about one second. They are
-nonetheless obtained without degrading the voltage objective, which is
-the point of the joint allocation.
+\emph{Frequency.} PPO holds an average of \TPPOReserveUpMeanMw~MW of
+upward and \TPPOReserveDnMeanMw~MW of downward reserve across both
+areas. The asymmetry is a property of the network-aware reserve, not
+of the policy: Section~\ref{sec:netres} shows that the downward
+direction is cut by the voltage band in the evening hours of the
+residential feeder for every controller. The mean nadir falls from
+\TUCNadirMeanHz~mHz for UC to \TPPONadirMeanHz~mHz for PPO, which is
+\TRedNadirMeanHzDAO\% below DAO and \TRedNadirMeanHzJMPC\% below JMPC.
+These gains are modest in absolute terms because the V2G reserve is a
+small fraction of the 500-MW area base and the governors respond
+within seconds; they are nonetheless obtained without degrading the
+voltage objective, which is the point of the joint decision.
 
-\emph{Energy and fleet.} PPO leaves a terminal SoC deficit of
-\TPPOSocDefPct\%, against \TDAOSocDefPct\% for DAO and \TRBSocDefPct\%
-for RB. The deficit is summed over the two areas, so the PPO value
-corresponds to \TPPOSocDefMwh~MWh over the two representative
-feeders, or about \TPPOSocDefKwhVeh~kWh per vehicle averaged over
-both fleets, which is roughly \TPPOSocDefKm~km of driving at
-190~Wh/km or \TPPOSocDefDrivePct\% of the 9~kWh that a vehicle uses
-per day. The deficit is a soft penalty in \eqref{eq:cost}, and the
-driving demand of the day itself is met: unmet mobility energy on the
-test days is \TPPOUnmetMwh~MWh for PPO against \TDAOUnmetMwh~MWh for
-DAO and \TRBUnmetMwh~MWh for RB. Whether a deficit of this size
-matters depends on what happens the next day, which the single-day
-episodes of the main evaluation do not show. Table~\ref{tab:chained}
-therefore runs the same 30 test days consecutively, with the terminal
-energy of each day carried into the next. Costs rise for every
-controller (by \ChPPOCostRise\% for PPO, \ChDAOCostRise\% for DAO, and
-\ChRBCostRise\% for RB), and the residential Area~1 fleet drifts down
-over the month with all three: its terminal SoC ends at
-\ChPPOSocEndFinalOne{} for PPO, \ChDAOSocEndFinalOne{} for DAO, and
-\ChRBSocEndFinalOne{} for RB, against about 0.55 to 0.60 after the
-first day. PPO limits the consequences, with \ChPPOUnmetMwhTotal~MWh
-of unmet mobility energy over the 30 days on \ChPPOUnmetDays{} days,
-against \ChDAOUnmetMwhTotal~MWh on \ChDAOUnmetDays{} days for DAO and
-\ChRBUnmetMwhTotal~MWh for RB, and it stays \ChRedCostDAO\% below DAO
-in cost. The drift nevertheless shows that the soft terminal penalty
-does not guarantee a sustainable energy state for a fleet that is
-discharged every evening. A hard terminal-energy constraint, enforced
-either by a constrained RL formulation or by a projection of the
-set-point onto an energy-feasible set at the last plugged-in hours,
-is the appropriate remedy; we did not implement it here, and the
-single-day results should be read with this in mind. Its fleet
-throughput, \TPPOThroughputMwh~MWh at area level, is higher than that
-of DAO (\TDAOThroughputMwh~MWh) and RB because the policy charges
-during the day to supply the evening discharge.
-Section~\ref{sec:regenergy} examines the energy and power limits in
-detail.
+\emph{Energy and fleet.} With the projected terminal requirement, every
+controller ends every test day at or above its target: the terminal
+energy deficit and the unmet mobility energy are zero for all
+controllers (Table~\ref{tab:test}), and the largest shortfall against
+the hourly requirement is \ReqShortMaxAll~MWh. The requirement is
+active: it changes the set-point of PPO in \TPPOProjTermEvents{} of the
+48 area-hours of a day on average and that of JMPC in
+\TJMPCProjTermEvents, mostly in the last plugged-in hours of the
+residential fleet, where it forces the overnight recharge that a soft
+penalty had left incomplete in the first version of this work. PPO's
+scheduled throughput, \TPPOThroughputMwh~MWh at area level, is
+\TRedThroughputMwhJMPC\% above JMPC and \TRedThroughputMwhDAO\% above
+DAO (negative values denote more throughput), because the policy
+charges more during the day to supply the evening discharge and the
+reserve it commits; its regulation throughput
+(\TPPOThroughputRegMwh~MWh) is the largest of all controllers for the
+same reason. Section~\ref{sec:degradation} translates these
+throughputs into cycle counts and a fade estimate.
+Section~\ref{sec:chained} shows what the requirement does over
+consecutive days.
 
-\input{table_chained.tex}
+\subsection{Network-Aware Reserve: Where the Feeder Limits Bind}
+\label{sec:netres}
 
-\subsection{Sensitivity of the Benchmark Comparison to the DAO Reserve Share}
-\label{sec:daorho}
+The reserve that the energy headroom alone would allow is cut by the
+feeder constraints of \eqref{eq:rdnnet} and \eqref{eq:rupnet}. On the
+test days the voltage band and the branch rating remove
+\NetPPODnCutPct\% of the energy-feasible downward reserve of PPO and
+\NetPPOUpCutPct\% of its upward reserve; for JMPC the figures are
+\NetJMPCDnCutPct\% and \NetJMPCUpCutPct\%, and for RB
+\NetRBDnCutPct\% and \NetRBUpCutPct\%. The cut is almost entirely in
+the downward direction and almost entirely in Area~1 between 17:00 and
+22:00: in \NetPPODnZeroEvePct\% of those area-hours the downward
+reserve of PPO is zero, because the residential feeder is already at or
+below 0.95~p.u.\ at the schedule and any additional charging would
+deepen the violation. The upward direction is rarely limited, because
+discharge raises the voltage and the branch rating of 500~A is far from
+binding at a maximum loading of \TPPOIloadMax{} of the rating. The
+committed reserve is therefore asymmetric by an average factor of
+\NetPPOAsym{} (upward over downward) for PPO and \NetJMPCAsym{} for
+JMPC. Two consequences follow. First, the downward frequency response
+of a residential V2G fleet in the evening is small on a weak feeder,
+whatever the controller decides, and a system operator who counts on
+symmetric reserve from such a fleet would be over-counting it. Second,
+the policy has an incentive to keep a voltage margin where downward
+reserve is valuable, and Fig.~\ref{fig:policy}(c) shows that it does
+so in Area~2 at midday, where the committed reserve is nearly
+symmetric. The branch rating does not bind in this feeder at the
+assumed 500~A; a lower rating would move the limit from the voltage
+band to the current in the evening hours, and the formulation handles
+that case without change.
 
-DAO fixes the reserve share at $\rho=0.3$ and does not optimize the
-frequency part of \eqref{eq:cost}, whereas PPO decides both the
-set-point and the share. Table~\ref{tab:daorho} removes the
-dependence on that fixed choice by re-optimizing the day-ahead
-schedule for every share from 0 to $\rho_{\max}=0.6$ on the same test
-and stress days. The $\rho=0.3$ row reproduces the DAO column of
-Table~\ref{tab:test}. The test-day cost of the benchmark varies
-between \DaoRhoMinCost{} and \DaoRhoMaxCost{} over the sweep and is
-lowest at $\rho=\DaoRhoBest$ (\DaoRhoBestCost), so the fixed share
-used in the main comparison was close to, but not at, the best fixed
-share. The sweep also makes the trade-off visible that a fixed share
-cannot resolve: raising $\rho$ lowers the mean nadir from
-\DaoRhoZeroNadir~mHz at $\rho=0$ to \DaoRhoBestNadir~mHz at
-$\rho=\DaoRhoBest$, but it raises the undervoltage from
-\DaoRhoZeroUv{} to \DaoRhoBestUv~p.u.$\cdot$h, because the reserve
-removes converter capacity from the voltage schedule in every hour,
-whether or not that hour needs it. PPO reaches an undervoltage of
-\TPPOUvPuH~p.u.$\cdot$h, the level of the lowest shares, together with
-a nadir of \TPPONadirMeanHz~mHz, the level of the highest shares,
-because it moves the share hour by hour.
-
-Against the best fixed share, PPO remains \RedCostDaoRhoBest\% lower in
-cost. The oracle row chooses, for every day separately, the share
-with the lowest realized cost; it uses the outcome of the day and is
-therefore an upper bound on what a DAO with a tuned reserve share
-could achieve. PPO is \RedCostDaoOracle\% below this oracle on the test
-days, lower on \WinsDaoOracle{} of the 30 days ($p=\PDaoOracle$,
-paired Wilcoxon test on the seed-averaged daily costs), and
-\RedCostDaoOracleS\% below it on the stress days, where the oracle
-prefers small shares. The remaining gap is attributable to the
-hour-by-hour allocation of the share and to the closed-loop use of
-the realized SoC, which a day-ahead schedule cannot exploit; it
-is not attributable to the fixed value of $\rho$. The benchmark
-remains limited in the sense that its objective excludes the
-frequency terms, so a day-ahead method that co-optimizes the reserve
-with a frequency model of its own would be a stronger comparator and
-is a natural subject for future work.
-
-\input{table_daorho.tex}
-
-\subsection{Regulation Energy, Treatment Sensitivity, and Feasibility Audit}
+\subsection{Regulation Energy and Feasibility Audit}
 \label{sec:regenergy}
 
-\emph{Physical interpretation of the hourly extrapolation.} The 60-s
-window of each hour contains one step load change at $t=2$~s and a
-continuous fluctuation. Multiplying the window energy by 60 therefore
-assumes that the step event recurs every minute, whereas the model
-defines one step per hour. The exact 3600-s simulations recorded for
-every evaluated hour show how large the error is. For the PPO
-policies the gross regulation energy over the test days is
-\TrkPPOGrossFull~MWh per day in the exact simulation, against
-\TrkPPOGrossHour~MWh with the hourly extrapolation
-(\TrkPPOGrossHourRatio{} times too large) and \TrkPPOGrossWin~MWh with
-the window alone (more than 20 times too small). The decomposed
-treatment \eqref{eq:decomposed} gives \TrkPPOGrossDec~MWh, or
-\TrkPPOGrossDecRatio{} of the exact value. The same ratio of
-\TrkRBGrossDecRatio{} to \TrkDAOGrossDecRatio{} is found for RB and
-DAO, so the remaining 6\% shortfall is systematic rather than random.
-A likely cause, which we state as an interpretation, is that the
-fluctuation-only window starts from rest, so that its first seconds
-under-represent the stationary fluctuation before the scaling to 59
-minutes. The net daily energies are
-\TrkPPONetFull~MWh (exact), \TrkPPONetDec~MWh (decomposed),
-\TrkPPONetHour~MWh (hourly extrapolation), and \TrkPPONetWin~MWh
-(window). The hourly extrapolation also gets the sign of the hourly
-net energy wrong in \TrkPPOSignFlipPct\% of the hours, because the sign
-of the single step event dominates the window while the full hour is
-dominated by the fluctuation and by the lossy round trips. The same
-ratios are found for RB and DAO (gross ratio \TrkRBGrossHourRatio{} and
-\TrkDAOGrossHourRatio{} for the extrapolation, \TrkRBGrossDecRatio{}
-and \TrkDAOGrossDecRatio{} for the decomposition). Repeating the 60-s
-response for an entire hour is therefore not a physically justified
-treatment: it overstates both the gross and the net regulation energy
-by a factor of about two to three, and it is not simply conservative,
-because its error has either sign hour by hour. The decomposed
-treatment is closer to the exact simulation than any other cheap
-treatment but underestimates the gross energy by about 6\%.
-
-\emph{Sensitivity of the results to the treatment.}
-Table~\ref{tab:modes} evaluates every controller on the same 30 test
-days under the five treatments. For PPO, the daily cost changes by at
-most \ModeDeltaCostHour{} between any treatment and the default, which
-is \ModeDeltaCostSdHour{} times the seed-to-seed standard deviation of
-the final policies (\PPOSeedSd); the undervoltage and the violation hours change by at
-most 0.001~p.u.$\cdot$h and 0.1~h, the nadir is unchanged to the
-reported precision, and the terminal SoC deficit moves between
-\ModeNonePPOSocDefPct\% (neglected) and \ModeHourPPOSocDefPct\%
-(hourly extrapolation). No treatment produces an SoC-limit violation
-or any additional unmet mobility energy for any controller; the unmet
-energy of DAO (\ModeDecomposedDAOUnmetMwh~MWh) is caused by its
-schedule and is the same under all treatments to within 0.03~MWh. The regulation-energy assumption therefore does not change
-the control problem, the ranking of the controllers, or any
-conclusion of this paper. The decomposed treatment is retained as the
-default because it tracks the exact simulation to within 6\% at the
-cost of one additional 60-s simulation per hour.
-
-\input{table_modes.tex}
-
-\emph{Magnitude of the term.} Table~\ref{tab:regenergy} reports the
-regulation energy of the default treatment on the test days. For PPO it
-averages \RegPPOHrMean~MWh per hour in absolute value over both areas,
-with a maximum of \RegPPOHrMax~MWh in one hour; the gross daily energy
-is \RegPPOShareGross\% of the battery energy moved by the scheduled
-set-points, and the largest net change of one area fleet over a day is
-\RegPPOSocAreaMax{} percentage points of its capacity. The mean net
-energy is negative for every controller that holds reserve, because
-each round trip is lossy, but \RegPPOPosDaysPct\% of the PPO seed-days
-end with a small net gain, depending on the signs of the load steps.
+Table~\ref{tab:regenergy} reports the energy exchanged by the droop
+loop and the audit counters. The decomposed treatment of
+\eqref{eq:decomposed} tracks the exact 3600-s simulation of every hour
+to within a factor of \TrkPPOGrossDecRatio{} in gross energy for PPO
+(the exact value is \TrkPPOGrossFull~MWh per day at area level against
+\TrkPPOGrossDec~MWh); the shortfall is systematic, because the
+fluctuation-only window omits the tail of the step response, and it
+is small against the scheduled battery energy, of which the gross
+regulation energy is \RegPPOShareGross\%. The net regulation energy is
+\RegPPOCumMean~MWh per day on average and \RegPPOHrMax~MWh in the worst
+hour. The droop loop saturates at the committed reserve in
+\TrkPPOSatFrac\% of the simulated time, so the committed reserve is
+seldom fully used by the disturbances modeled here, which is also why
+the hourly extrapolation of the first submission overstated the energy
+(Section~\ref{sec:limits}). The audit columns confirm that the design
+guarantees of Section~\ref{sec:obsact} hold in every hour of every
+controller: no power excess, no SoC-limit violation, and no shortfall
+against the terminal requirement beyond the regulation residual.
 
 \input{table_regenergy.tex}
 
-\emph{Feasibility under sustained activation.} The audit columns of
-Table~\ref{tab:regenergy} and the exact simulations confirm the
-guarantees of Section~\ref{sec:obsact}. Over all test and stress days
-and all treatments, the scheduled power plus the instantaneous droop
-power never exceeds the charger or energy limits (largest excess
-\TPPOPwExcess~MW), the droop power never exceeds the committed reserve,
-no SoC limit is violated, and the energy balance \eqref{eq:energy}
-closes to within \RegClosureMax~MWh in every hour. The
-sustained-activation margin, that is, the energy that would remain
-above $E^{\min}$ (or below $E^{\max}$) if the full reserve were
-activated in one direction for the whole hour, is never negative. Its
-minimum is exactly zero: for PPO, \eqref{eq:rup} or \eqref{eq:rdn}
-limits the reserve in \TrkPPOBindHours{} feeder-hours per day on
-average, and for DAO the zero margins (\TrkDAOBindHours{} feeder-hours
-per day) all occur in hours with a mobility shortfall, where no upward
-reserve is credited by design. In the exact 3600-s simulations the droop
-power reaches its saturation limit in \TrkPPOSatFrac\% of the simulated
-time, so the actual activation stays far below the sustained worst
-case that the design limit protects against. Projection events occur
-for UC (\TUCProj{} on the test days), which requests full charging
-until the fleet is full, and occasionally for DAO (\TDAOProj), whose
-open-loop schedule does not see the realized regulation energy; they do
-not occur for RB or PPO.
+\subsection{Operation Over Consecutive Days}
+\label{sec:chained}
 
-\subsection{Raw-Action Saturation and a Bounded-Action Policy}
+Table~\ref{tab:chained} runs the 30 test days back to back with the
+terminal energy of each day carried into the next and one fixed
+terminal target, the start-of-day energy of day 1. In the first version
+of this work, the same experiment showed the residential fleet
+drifting from a SoC of \ChLegacySocFirstOne{} after day 1 to \ChLegacySocEndOne{} after day 30
+under a soft terminal penalty, with \ChLegacyUnmet~MWh of unmet mobility
+energy over the month. With the projected requirement the drift is
+gone: the Area-1 SoC of PPO ends day 30 at \ChPPOSocEndFinalOne{}
+against a target of \ChTargetOne, the lowest end-of-day SoC of any
+area and day is \ChPPOSocEndMin, no day records unmet mobility energy
+(\ChPPOUnmetDays{} of 30 for PPO, \ChJMPCUnmetDays{} for JMPC,
+\ChRBUnmetDays{} for RB), and the largest shortfall against the
+requirement is \ChPPOReqShortMaxMwh~MWh. The mean daily cost over the
+month is \ChPPOCostMean{} for PPO and \ChJMPCCostMean{} for JMPC,
+within \ChPPOCostRise\% and \ChJMPCCostRise\% of the independent-day
+values, so the sustainability of the fleet energy is obtained at no
+measurable cost. The requirement is a constraint on the schedule and
+not a modification of the controller; it would hold for any policy in
+the same way, which is the property a mobility-critical fleet needs.
+
+\input{table_chained.tex}
+
+\subsection{Vehicle-Level Validation of the Aggregate Model}
+\label{sec:vehicle}
+
+Table~\ref{tab:vehicle} replaces the aggregate battery by 300
+heterogeneous vehicles per feeder (battery capacities of 40, 60 and
+80~kWh, charger ratings of 3.7, 7.4 and 11~kW, individual plug-in
+intervals drawn so that the expected plugged-in fraction matches the
+profile of Fig.~\ref{fig:profiles} to within 0.01, dispersed initial
+SoC with a standard deviation of 0.12, and individual trip energies
+drawn per vehicle and capped at 60\% of the usable energy) and runs
+every controller in closed loop on that plant, with three fleet draws
+per day. The controllers keep the aggregate interface, so the table
+measures what the aggregation hides. Two allocation rules translate
+the aggregate set-point and reserve into per-vehicle commands. The
+naive rule allocates in proportion to the headroom of every plugged-in
+vehicle and protects only the vehicles that leave within the hour. The
+departure-aware rule, used in the upper rows, protects the energy of
+every vehicle's next trip, takes no upward reserve from vehicles that
+leave within the hour, and gives charging priority to vehicles that
+still lack their trip energy.
+
+Three effects appear with the departure-aware rule. First, the
+deliverable upward reserve falls short of the committed reserve in
+\VehPPOUpShortPct\% of the area-hours for PPO (\VehJMPCUpShortPct\% for
+JMPC), and the ratio of deliverable to committed upward reserve is
+\VehPPOUpRatio{} on average, \VehPPOUpRatioEve{} in the evening hours
+and \VehPPOUpRatioLow{} in the lowest-SoC quartile of hours: vehicles
+at the SoC floor, vehicles about to depart and vehicles whose chargers
+are fully used by the set-point cannot supply their share of the
+aggregate headroom, most of all at the end of the evening discharge.
+Second, part of the scheduled set-point cannot be allocated for the
+same reason; the set-point shortfall is \VehPPOSetShort~MWh per day at
+area level, or \VehPPOSetShortPct\% of the scheduled energy. Third,
+individual vehicles depart with less energy than their trip needs:
+\VehPPOTripUnmet~MWh per day for PPO (\VehPPOTripUnmetPct\% of the
+fleet trip energy) against \VehUCTripUnmet~MWh under uncontrolled
+charging, which is the level produced by the fleet sampling itself, so
+the controller-induced part is the difference. The naive rule in the
+lower rows shows the trade-off that the allocation layer settles: it
+delivers more of the committed reserve (\VehNaivePPOUpShortPct\% of the
+area-hours with a shortfall for PPO, evening ratio
+\VehNaivePPOUpRatioEve) because departing vehicles and the trip energy
+of the other vehicles are not withheld, and it pays for it with
+\VehNaivePPOTripUnmet~MWh per day of unmet trip energy for PPO
+(\VehNaivePPOTripUnmetPct\% of the fleet trip energy) and
+\VehNaiveJMPCTripUnmet~MWh for JMPC, because the evening discharge is
+drawn from vehicles that leave later in the night. The departure-aware
+rule brings the unmet energy of PPO and JMPC down to
+\VehPPOTripUnmet{} and \VehJMPCTripUnmet~MWh per day, against
+\VehUCTripUnmet~MWh for uncontrolled charging, and moves the cost of the aggregation into the reserve, where it is
+visible to the operator. The rule-based controller is the exception
+(\VehRBTripUnmet~MWh unmet under the departure-aware rule): it
+discharges the fleet every evening at a fixed depth with no view of the
+energy that is still to be recovered. The aggregate model therefore
+remains valid for the set-point and the reserve, and the trip-energy
+risk of the aggregation is controlled by the allocation rule below the
+aggregator rather than by the policy. The uncontrolled baseline moves
+the other way: its vehicle-level cost (\VehUCCostVeh) is below its
+aggregate cost (\VehUCCostAgg), because individual vehicles reach
+their capacity at different times and the aggregate battery charges at
+the full fleet rating until the pooled energy is full, so the
+aggregate UC row of Table~\ref{tab:test} overstates the uncontrolled
+evening peak.
+
+The daily cost of PPO rises from \VehPPOCostAgg{} on the aggregate
+plant to \VehPPOCostVeh{} on the vehicle-level plant
+(\VehPPOCostRisePct\%), and that of JMPC from \VehJMPCCostAgg{} to
+\VehJMPCCostVeh{} (\VehJMPCCostRisePct\%); the ranking of the
+controllers is unchanged, and PPO is \VehRedCostJMPC\% from JMPC on the
+vehicle-level plant. The quantitative conclusion is that an aggregate
+reserve commitment should be de-rated by the evening ratio above
+before it is offered to a system operator, and that a departure-aware
+allocation layer, which could also re-commit the reserve from the
+actual headroom of the plugged-in vehicles, belongs below the
+aggregator in a deployment. Both are additions to the dispatch layer
+rather than to the policy.
+
+\input{table_vehicle.tex}
+
+\subsection{Raw-Action Saturation and Bounded-Action Variants}
 \label{sec:clip}
 
-Table~\ref{tab:clip} reports, for each action dimension, how often the
-deterministic action of the final policies lies outside $[-1,1]$
-before clipping. Over the \ClipDimSteps{} hourly decisions of the five
-policies on the test days, \ClipDimAll\% of the action components are
-saturated: \ClipDimPsetOne\% for the Area~1 set-point (\ClipAbovePsetOne\%
-above, \ClipBelowPsetOne\% below), \ClipDimPsetTwo\% for the Area~2
-set-point, \ClipDimRhoOne\% for the Area~1 reserve share (mostly above,
-that is, at $\rho_{\max}$) and \ClipDimRhoTwo\% for the Area~2 share.
-The median excess beyond the bound is \ClipMedianExcess. These
-saturations correspond to charging or discharging at the full available
-rating, or to the minimum or maximum reserve share, which are admissible
-operating points because the action bounds coincide with the design
-limits; none of them is a physically infeasible request, as the zero
-projection count for PPO shows. The high rate does, however, mean that
-the Gaussian mean often lies well outside the box, which has three
-consequences. For exploration, the samples drawn around a mean that
-lies outside the box all map to the same boundary action, so the
-policy no longer probes the neighborhood of the operating point it
-has chosen; \ClipDimAll\% of the action components on the test days are
-in this state. For the gradient, PPO updates the Gaussian parameters
-with the log-likelihood of the unclipped sample, so the update still
-pushes the mean further out even though the environment response is
-flat beyond the bound, and the excess (median \ClipMedianExcess) is
-never corrected; the learning signal in those states comes only from
-the value baseline and from the fraction of samples that fall back
-inside the box. For transfer to a physical aggregator, a saturated
-output is benign as long as the bound coincides with a real limit, as
-it does here, because the dispatch then simply requests the full
-rating or the maximum reserve share; it becomes a hazard if the
-deployed limits differ from the training limits, for instance when a
-charger fleet is derated, because the policy has no graded response
-in the saturated region and would jump between the new bound and the
-interior. These effects do not invalidate the results, which are
-measured on the clipped actions actually applied, but they limit how
-much the reported policy can be refined by further training and
-should be weighed by anyone who deploys it.
+Table~\ref{tab:clip} reports how often the raw output of the
+deterministic policy lies outside the action box. For the main policy
+the Gaussian mean is clipped in \ClipMainAll\% of the action components
+on the test days (\ClipMainPsetOne\% and \ClipMainPsetTwo\% for the two
+set-points, \ClipMainRhoOne\% and \ClipMainRhoTwo\% for the two reserve
+shares). This is a property of the learned policy rather than an error
+of the plant: the environment applies the clipped action, and all
+results above are measured on the clipped actions. It has three
+consequences that the first version of this work discussed and that
+are restated here with the new variants. For exploration, the samples
+drawn around a mean that lies outside the box all map to the same
+boundary action, so the policy stops probing the neighborhood of its
+own decision. For the gradient, PPO updates the Gaussian parameters
+with the log-likelihood of the unclipped sample, so the update can push
+the mean further out although the plant response is flat beyond the
+bound. For transfer, a saturated output is benign while the bound
+coincides with a real limit (the full rating or the maximum share) and
+becomes a hazard when the deployed limits differ from the training
+limits, because the policy has no graded response in the saturated
+region.
 
-To test whether a properly bounded policy performs better, a policy
-with a hyperbolic-tangent squashed output and generalized
-state-dependent exploration \cite{Raffin2022} was trained with three
-seeds and the same 200\,000-step budget as the ablation reference, with
-all other hyperparameters unchanged. Its action is bounded by
-construction (saturation \ClipSquashAll\%). Its test cost is
-\AblSquashCost~$\pm$~\AblSquashCostSd{} against \AblRefCost~$\pm$~\AblRefCostSd{}
-for the clipped Gaussian reference (seed costs \AblSquashSeedCosts{}
-versus \AblRefSeedCosts), with higher undervoltage
-(\AblSquashUvPuH~p.u.$\cdot$h against \AblRefUvPuH) and a larger
-terminal SoC deficit (\AblSquashSocDefPct\% against \AblRefSocDefPct\%).
-Its learning curves plateau early, at a validation cost near the
-final value from about 50\,000 steps, and change by at most
-\AblSquashConvMax\% over the last 50\,000 steps, whereas the clipped
-reference is still improving at the same point. Our interpretation,
-which we have not tested further, is that the squashing compresses
-the policy gradient near the bounds, which are precisely the
-operating points that the task rewards, so that the bounded policy
-settles in a worse region of the decision space. We therefore keep
-the clipped Gaussian policy for the main results, report its saturation
-statistics openly, and note the limits of the comparison: the squashed
-policy was trained with three seeds and half the main budget, its
-exploration mechanism differs from the clipped reference (gSDE against
-independent Gaussian noise), the hyperparameters were not re-tuned for
-it, and only one bounded parameterization was tried. A longer
-training budget, exploration settings tuned for the squashed output,
-or a Beta-distributed policy could change the outcome, so the result
-should be read as "the bounded variant we tried did not help under
-equal conditions" and not as evidence that bounded policies are
-unsuitable for this task.
+Table~\ref{tab:variants} separates the two ingredients of the bounded
+alternative that the first version tested as a pair. With the full
+budget and three seeds each, the squashed output with gSDE reaches a
+cost of \AblSquashCost~$\pm$~\AblSquashCostSd, the squashed output with
+ordinary Gaussian exploration \AblSquashOnlyCost~$\pm$~\AblSquashOnlyCostSd,
+and the clipped output with gSDE \AblGsdeOnlyCost~$\pm$~\AblGsdeOnlyCostSd,
+against \AblMainCost~$\pm$~\AblMainCostSd{} for the clipped Gaussian
+reference (seed-paired differences of \AblSquashPairMean,
+\AblSquashOnlyPairMean{} and \AblGsdeOnlyPairMean, with bootstrap 95\%
+intervals in the table). The two ingredients act in the same
+direction and gSDE is the larger of the two: the clipped output with
+gSDE loses the most, the squashed output with ordinary exploration
+loses the least, and the pair loses an amount between them, so the
+loss that the first version attributed to the bounded parameterization
+belonged mostly to the exploration scheme. Both variants keep the
+upward reserve and the nadir of the reference and lose on the voltage
+side (UV of \AblSquashOnlyUvPuH{} and \AblGsdeOnlyUvPuH~p.u.$\cdot$h
+against \AblMainUvPuH), which is where the saturated set-point
+components of Table~\ref{tab:clip} act. The comparison is limited to
+one bounded parameterization and one exploration scheme with the
+hyperparameters of the reference, so it says that neither variant
+helped under equal conditions and that gSDE needs a tuning of its own
+before it can be judged, not that bounded policies are unsuitable for
+the task.
 
 \input{table_clip.tex}
-
-\subsection{Feeder Power Flow Under Reserve Activation}
-\label{sec:activation}
-
-The slow layer evaluates the feeder voltages at the scheduled power
-$P^{\mathrm{set}}_{i,t}$, whereas the droop loop of the fast layer
-adds up to $\pm R_{i,t}$ to that power during a disturbance. The two
-layers are coupled through the energy balance and through the reserve
-headroom, but the voltage effect of the droop power is not part of
-the hourly power flow. To check whether an activation of the
-committed reserve can drive the feeder outside the band or load its
-branches materially, every test-day hour of RB, DAO, and the five PPO
-policies was re-solved with the scheduled power shifted by the full
-reserve in each direction, that is, at $P^{\mathrm{set}}+R$ (upward
-activation, the fleet discharges more) and at $P^{\mathrm{set}}-R$
-(downward activation, the fleet charges more), and at the realized
-peak droop power of the simulated window. Table~\ref{tab:activation}
-summarizes the \ActPPOViolFracSched\% of PPO area-hours that are outside the
-band at the schedule, against \ActPPOViolFracUp\% under full upward
-activation and \ActPPOViolFracDown\% under full downward activation.
-Upward activation helps the voltage, because it injects power on a
-feeder whose binding problem is undervoltage. Downward activation
-hurts it: \ActPPONewViolFracDown\% of the PPO area-hours that are
-inside the band at the schedule would leave it if the full reserve
-were absorbed for the whole hour, the minimum voltage would fall to
-\ActPPOVminDown~p.u., and the largest additional voltage drop is
-\ActPPODvminDownMax~p.u. The corresponding values for DAO and RB are
-\ActDAONewViolFracDown\% and \ActRBNewViolFracDown\% of area-hours,
-smaller because those controllers hold a fixed 30\% reserve, whereas
-PPO commits more reserve (Table~\ref{tab:test}). Branch currents are
-not a concern in this feeder: the largest branch current rises from
-\ActPPOImaxSchedKa~kA at the schedule to \ActPPOImaxDownKa~kA under
-full downward activation, close to the \ActRefIsub~kA substation current
-of the nominal Baran--Wu loading, and the case data carry no thermal
-rating against which to test it.
-
-The full-reserve case is a worst case that the simulated disturbances
-never reach. The droop loop saturates at $R$ in \TrkPPOSatFrac\% of the time of the exact
-3600-s simulations (Section~\ref{sec:regenergy}), and the realized
-peak droop power of the 60-s windows averages \ActPPOPeakActFracMean\% of
-the committed reserve, with a maximum of \ActPPOPeakActFracMax\% in the
-largest event. At that realized peak, \ActPPONewViolFracDownreal\% of
-the PPO area-hours leave the band and the largest additional voltage
-drop is \ActPPODvminDownrealMax~p.u., reached in the seconds that
-follow the step. The exposure is therefore small for the disturbance
-class modeled here, but it is real, and it grows with the size of the
-committed reserve and the depth of an over-frequency event. Two
-remedies follow directly from the model and are left for future work:
-an asymmetric reserve in which the downward share is limited by the
-voltage margin of the hour, and a voltage-dependent limit on the
-droop power at the feeder level, so that the hourly power flow
-constrains the fast layer as well as the schedule.
-
-\input{table_activation.tex}
+\input{table_variants.tex}
 
 \subsection{Operating Behavior on a Representative Day}
 \label{sec:day}
@@ -407,32 +394,34 @@ constrains the fast layer as well as the schedule.
 Fig.~\ref{fig:day} shows the first test day. Under UC, the Area~1
 minimum voltage falls to \DayUCVminOne~p.u.\ at 19:00 because arriving
 vehicles charge at full rate during the peak. RB discharges once the
-forecast voltage crosses its threshold, but its night-time charging at
-full rate pulls the voltage below \DayRBNightVmin~p.u.\ between midnight and
-05:00. DAO keeps the voltage close to the 0.95~p.u.\ limit throughout,
-as its foresight allows. PPO begins discharging in Area~1 at about 17:00,
-when the minimum voltage reaches the 0.95~p.u.\ limit, reaches about
-\DayPPOPeakOne~MW at 19:00, and
-recharges at a moderate rate overnight, so the minimum voltage stays
-near 0.95~p.u.\ and the Area~1 SoC ends the day close to its initial
-value. In Area~2, PPO charges while the workplace fleet is plugged in
-(06:00 to 15:00, largely from PV), starts discharging at 16:00, and
-discharges at the full plugged-in rating at 17:00, just before the
-fleet leaves.
-Fig.~\ref{fig:day}(f) shows that PPO keeps \DayResLo{} to \DayResHi~MW of reserve for
-most of the day and reduces it at 17:00 to 19:00, when the converter
-capacity is needed for discharge. The voltage maps in
-Fig.~\ref{fig:heatmap} show that the deep undervoltage on the main
-feeder and the bus 26 to 33 lateral of Area~1 is removed, while the
-evening undervoltage in Area~2 is reduced but not eliminated.
+forecast voltage crosses its threshold and charges at full rate at
+night. DAO, JMPC and PPO keep the Area-1 voltage near the 0.95~p.u.\
+limit through the evening; PPO begins discharging at about 17:00,
+reaches \DayPPOPeakOne~MW at 19:00, and its minimum voltage for the day
+is \DayPPOVminOne~p.u. Panel (e) shows the terminal requirement
+$E^{\mathrm{req}}_{1,t}$ of the day rising from the SoC floor in the
+early evening to the target at 12:00: the SoC of PPO falls to
+\DayPPOSocMinOne\% during the discharge and is brought back to
+\DayPPOSocEndOne\% against a target of \DayPPOSocTargetOne\% by the
+overnight charging that the requirement enforces. In Area~2, the
+controllers charge the workplace fleet from midday PV and discharge it
+before it leaves at 17:00. Panel (f) shows the committed upward reserve
+of each controller and, for PPO, the downward reserve as well: in the
+evening hours of Area~1 the downward reserve of PPO averages
+\DayPPOResDnEve~MW against \DayPPOResUpEve~MW upward, which is the
+network cut of Section~\ref{sec:netres} at work on one day. The
+voltage maps in Fig.~\ref{fig:heatmap} show that the deep undervoltage
+on the main feeder and the bus 26 to 33 lateral of Area~1 is removed,
+while the evening undervoltage in Area~2 is reduced but not eliminated.
 
 \begin{figure*}[!t]
 \centering
 \includegraphics[width=\textwidth]{fig_day.pdf}
 \caption{Representative test day (day 1, PPO seed 0). (a) Area~1
 minimum bus voltage. (b) Area~2 maximum bus voltage. (c), (d) Area-level
-V2G set-points (positive values denote discharge). (e) Area~1 fleet SoC.
-(f) Total V2G frequency reserve.}
+V2G set-points (positive values denote discharge). (e) Area~1 fleet SoC
+with the terminal requirement of the day. (f) Committed upward reserve
+of both areas, and the downward reserve of PPO.}
 \label{fig:day}
 \end{figure*}
 
@@ -452,17 +441,18 @@ day. PV has reduced the inertia constant of Area~2 to \HrHtwo~s, and a
 load step occurs in Area~1 at $t=2$~s; Area~2 sees the disturbance
 through the tie line. Without reserve (UC), the Area~2 nadir
 reaches \HrUCNadirTwo~mHz and the inter-area oscillation is lightly
-damped. PPO holds \HrPPORes~MW of reserve at this hour, most of it in
-Area~2 where the workplace fleet is connected, against \HrRBRes~MW for
-RB. The Area~2 nadir is reduced to \HrPPONadirTwo~mHz (\HrRBNadirTwo~mHz with RB) and the oscillation
-decays faster. The Area~1 nadir changes much less (\HrUCNadirOne, \HrRBNadirOne, and \HrPPONadirOne~mHz for UC,
-RB, and PPO), because only about a quarter of the residential fleet is
-plugged in at midday and PPO assigns it a small reserve share. The worst nadir over
-the two areas in this hour is therefore \HrPPONadir~mHz for PPO and
-\HrRBNadir~mHz for RB. This example shows that the benefit of reserve
-depends on where the disturbance occurs relative to where the reserve
-is held, which is why the test-set gains in Table~\ref{tab:test} are
-averages over random disturbance locations.
+damped. PPO holds \HrPPOResUp~MW of upward reserve at this hour, most
+of it in Area~2 where the workplace fleet is connected, against
+\HrJMPCResUp~MW for JMPC and \HrRBResUp~MW for RB. The Area~2 nadir is
+reduced to \HrPPONadirTwo~mHz (\HrJMPCNadirTwo~mHz with JMPC,
+\HrRBNadirTwo~mHz with RB) and the oscillation decays faster. The
+Area~1 nadir changes much less (\HrUCNadirOne, \HrRBNadirOne, and
+\HrPPONadirOne~mHz for UC, RB, and PPO), because only about a quarter
+of the residential fleet is plugged in at midday. This example shows
+that the benefit of reserve depends on where the disturbance occurs
+relative to where the reserve is held, which is why the test-set gains
+in Table~\ref{tab:test} are averages over random disturbance
+locations.
 
 \begin{figure*}[!t]
 \centering
@@ -477,27 +467,32 @@ averages over random disturbance locations.
 \label{sec:alloc}
 
 Fig.~\ref{fig:policy} averages the PPO decisions over all test days and
-seeds. The reserve share follows fleet availability more than inertia. In
-Area~2, the policy holds $\rho\approx\RhoMidTwo$ between 10:00 and
-14:00, when the workplace fleet is connected and PV has lowered the
-inertia, and releases the reserve to zero in the evening, when the
-few remaining vehicles are discharged to support the feeder voltage.
-In Area~1, the reserve share is close to its upper limit at night
-($\rho\approx\RhoNightOne$), when inertia is high but the residential
-fleet is plugged in and otherwise idle, drops to \RhoMidOne{} at midday, when most
-residential vehicles are away and the remaining ones charge, and settles
-near \RhoEveOne{} during the evening peak, when part of the converter
-capacity is used for discharge. The set-points show charging from
-midday PV in both areas, discharge in the evening peak, and moderate
-overnight charging in Area~1. None of these rules was specified in the
-reward; they emerge from the trade-off encoded in \eqref{eq:cost}.
+seeds. The requested share follows fleet availability more than
+inertia. In Area~2, the policy requests $\rho\approx\RhoMidTwo$ between
+10:00 and 14:00, when the workplace fleet is connected and PV has
+lowered the inertia, and the committed reserve there is nearly
+symmetric (\ResUpMidTwo~MW upward, \ResDnMidTwo~MW downward) because
+the feeder has voltage margin in both directions at midday. In Area~1,
+the share is close to its upper limit at night
+($\rho\approx\RhoNightOne$), when the residential fleet is plugged in
+and otherwise idle, drops to \RhoMidOne{} at midday, when most
+residential vehicles are away, and settles near \RhoEveOne{} during the
+evening peak. Panel (c) shows what the network cut does to that
+request: in the evening the committed upward reserve of Area~1 averages
+\ResUpEveOne~MW while the downward reserve is \ResDnEveOne~MW. The
+set-points show charging from midday PV in both areas, discharge in the
+evening peak, and overnight charging in Area~1 at the rate the terminal
+requirement demands. None of these rules was specified in the reward;
+they emerge from the trade-off encoded in \eqref{eq:cost} and from the
+constraints of the dispatch layer.
 
 \begin{figure}[!t]
 \centering
 \includegraphics[width=\columnwidth]{fig_policy.pdf}
 \caption{PPO decisions averaged over the test days and \NSeed{} seeds
-(mean and $\pm1$ standard deviation). (a) Reserve share. (b) Area-level
-V2G set-point.}
+(mean and $\pm1$ standard deviation). (a) Requested reserve share.
+(b) Area-level V2G set-point. (c) Committed upward and downward
+reserve after the energy and network limits.}
 \label{fig:policy}
 \end{figure}
 
@@ -510,163 +505,238 @@ over \NSeed{} seeds).}
 \end{figure*}
 
 Fig.~\ref{fig:box} shows the distributions behind the averages. The
-undervoltage distribution of PPO lies below those of RB and DAO, and
-its throughput is higher. Its mean SoC deficit is lower than that of RB
-and DAO, but the median is not: DAO ends \TDAOSocDefZeroPct\% of the days with no
-deficit (median \TDAOSocDefMedian\%), whereas PPO tends to leave a small deficit on many days (median \TPPOSocDefMedian\%). The nadir distributions of
-all controllers overlap, because the day-to-day variation of the
-disturbance size is larger than the effect of the reserve; compared
-day by day, however, the PPO mean nadir is lower than that of DAO on
-\TNadirWinsDAO{} of the 30 test days, than that of RB on \TNadirWinsRB,
-and than that of UC on \TNadirWinsUC{} (paired Wilcoxon test against
-DAO, $p=\TNadirPDAO$).
+undervoltage distributions of JDAO, JMPC and PPO overlap and lie below
+those of RB and DAO; the throughput of PPO is higher; and the upward
+reserve of PPO is the largest. The nadir distributions of all
+controllers overlap, because the day-to-day variation of the
+disturbance size is larger than the effect of the reserve.
 
 \subsection{Out-of-Distribution Stress Days}
 \label{sec:stress}
 
 Table~\ref{tab:stress} reports the 20 stress days, which combine 10\% to
 20\% heavier load, 30\% to 45\% lower fleet participation, and larger
-disturbances, all beyond the training ranges, with clear-sky PV. All controllers deteriorate. PPO remains the
-lowest-cost controller, \SRedCostDAO\% below DAO and \SRedCostRB\% below
-RB, and its daily cost is the lowest on all 20 days ($p=\SPDAO$ against
-each benchmark). Its undervoltage is \SRedUvPuHDAO\% below DAO. The
-policy does, however, show several signs of operating outside its
-training range. It records more violation hours than RB
-(\SPPOViolHours{} against \SRBViolHours), because it spreads the
-limited fleet energy over more hours with shallow violations, its
-terminal SoC deficit rises to \SPPOSocDefPct\%, and its maximum voltage
-reaches \SPPOVmaxDay~p.u. Training on a wider scenario distribution, or
-adding a hard terminal-energy constraint, would be needed before
-deployment under such conditions.
+disturbances, all beyond the training ranges, with clear-sky PV. All
+controllers deteriorate. PPO costs \SPPOCost{} against \SJMPCCost{} for
+JMPC (\SRedCostJMPC\% relative to JMPC, negative values meaning that
+PPO is more expensive), \SDAOCost{} for DAO and \SRBCost{} for RB, and
+its cost is lower than that of DAO on \SWinsDAO{} of the 20 days
+($p=\SPDAO$). Its undervoltage is \SRedUvPuHDAO\% below DAO. The
+terminal projection holds on the stress days as on the test days: the
+terminal deficit is zero for every controller and the unmet mobility
+energy is zero, although the lower participation leaves less charging
+capacity, which the requirement absorbs by forcing more terminal
+projections (\SPPOProjTermEvents{} per day for PPO against
+\TPPOProjTermEvents{} on the test days). The policy still shows signs
+of operating outside its training range: it records more voltage-band
+violations than RB (\SPPOViolHours{} against \SRBViolHours{}
+area-hours), because it spreads the limited fleet energy over more
+hours with shallow violations, and its gap to JMPC is wider than on the
+test days. Training on a wider scenario distribution would be needed
+before deployment under such conditions; the hard constraints of the
+dispatch layer, by contrast, do not depend on the training range.
 
 \input{table_stress.tex}
+
+\subsection{Robustness to Forecast Errors, Departures, Delay and Parameter Variations}
+\label{sec:robust}
+
+Table~\ref{tab:robust} applies perturbations that neither the policy
+nor the JMPC model has seen: multiplicative forecast errors on load, PV
+and availability (the policy observes the noisy forecast, the plant
+runs on the truth, and JMPC plans on the noisy forecast); unexpected
+departures that remove 15 to 30\% of the plugged-in fleet in random
+hours; a pure delay of 0.5 or 1.0~s in the droop path; inertia scaled
+by 0.7 and 1.3; damping scaled by 0.7; governor and turbine time
+constants scaled by 1.3; a converter time constant of 0.5~s; the
+disturbance scale $\delta$ hidden from the policy; and a combination
+of moderate forecast error, departures, delay, slower converter and
+lower inertia. Outside the uncapped delay cases, discussed below,
+the picture is uniform: the cost of PPO and the cost of JMPC move
+together, and the policy keeps its distance of about 3\% behind the
+model-based controller in every case that perturbs the plant
+dynamics (inertia, damping, governor, converter), which means that the
+policy transfers to a plant it was not trained on exactly as well as a
+controller that re-plans with the nominal model, and no better. The
+cases that perturb the information are different. Under the larger
+forecast error the JMPC cost rises by \RobForecastLargeJMPCRisePct\%
+and the PPO cost by \RobForecastLargePPORisePct\%, so the policy is
+\RobForecastLargeRedJMPC\% below JMPC there; under the moderate error
+the two are equal; and under unexpected departures the policy loses
+\RobDeparturePPORisePct\% against \RobDepartureJMPCRisePct\% for
+JMPC. The policy reacts to the realized state every hour and does not
+commit to a plan built on the wrong forecast, which is the advantage
+one expects from closed-loop learning, and it appears only when the
+forecast is poor enough to hurt the planner. No case produces unmet
+driving energy; the projected terminal requirement is missed by small
+amounts when the forecast or the fleet departs from the plan (mean
+terminal deficit \RobForecastLargePPOSocDef\% of capacity under the
+large forecast error, \RobForecastLargeJMPCSocDef\% for JMPC, and
+\RobDeparturePPOSocDef\% under departures), because the requirement
+is computed from the forecast. The chained evaluation of
+Section~\ref{sec:chained} carries such deficits forward under nominal
+conditions; recovery over consecutive perturbed days was not
+evaluated. The $\delta$ input matters little:
+replacing it by its nominal value changes the PPO cost by
+\RobDeltaUnobservedPPORisePct\%, and a policy trained without it
+reaches \AblNoDeltaCost{} (Table~\ref{tab:variants}), so the result
+does not depend on an input that an aggregator may not have.
+
+The delay cases need a separate reading, because they expose a
+property of the droop loop rather than of the dispatch. With the
+droop gain of the main study, which deploys the committed reserve at
+a deviation of 0.2~Hz, a pure delay of 0.5~s raises the daily cost of
+every controller to about the same level (RB \RobDelayHalfRB, JMPC
+\RobDelayHalfJMPC, PPO \RobDelayHalfPPO) and the mean nadir of PPO to
+\RobDelayHalfPPONadir~mHz from \RobNominalPPONadir~mHz: the delayed
+droop loop oscillates whenever the committed reserve, and with it the
+gain, is large, as \cite{KoSung2018} found for delayed EV frequency
+control. Section~S8 of the supplementary material scans
+the stability boundary of the loop against delay with a 2\% load step;
+the largest gain that still settles is \DroopKmaxHalf~MW/Hz per area at
+0.5~s and \DroopKmaxOne~MW/Hz at 1.0~s, against a nominal gain of
+\DroopKnomPPO~MW/Hz at the mean PPO reserve and more in the evening
+hours. The last three rows of Table~\ref{tab:robust} repeat the delay
+cases with the gain capped at $K_{\max}=25/\tau_d$~MW/Hz, which is the
+adjustment a system operator would make when qualifying a delayed
+resource. With the cap the loop is stable and the cost rise of PPO is
+\RobDelayHalfCappedPPORisePct\% at 0.5~s and
+\RobDelayOneCappedPPORisePct\% at 1.0~s (JMPC
+\RobDelayHalfCappedJMPCRisePct\% and \RobDelayOneCappedJMPCRisePct\%),
+the price of a reserve that is deployed more slowly; the combined case
+with the cap costs \RobCombinedCappedPPORisePct\% more than nominal
+for PPO and \RobCombinedCappedJMPCRisePct\% for JMPC. The policies were
+trained without delay, so these rows measure transfer, not a policy
+tuned for the delayed loop. Two conclusions follow. The droop should
+be implemented locally at the charger with the reserve communicated in
+advance, as the main results assume, and a delayed implementation must
+carry a gain cap that the stability scan provides. Within that cap the
+ranking of the controllers is unchanged.
+
+\input{table_robust.tex}
 
 \subsection{Reward Ablation and Weight Sensitivity}
 \label{sec:ablation}
 
-Tables~\ref{tab:ablation} and \ref{tab:sensitivity} report policies
-trained with one reward term removed, or with the voltage or frequency
-weight halved and doubled, and evaluated with the nominal cost
-\eqref{eq:cost}. To limit computation each variant was trained for
-200\,000 steps, with three seeds for the ablation and two for the
-sensitivity study, and a reference policy with the nominal reward was
-trained under the same budget in the same environment.
-The comparison is made against this reference, not against the
-400\,000-step policies of Table~\ref{tab:test}. The same seed means
-the same initial network weights and the same scenario stream, so the
-seed-paired difference between a variant and the reference isolates the
-effect of the reward change.
-
-\emph{Frequency terms.} Removing them has a clear and consistent
-effect. All three seeds give up most of the reserve
-(\AblNoFReserveMeanMw~MW instead of \AblRefReserveMeanMw~MW), raise the
-mean nadir from \AblRefNadirMeanHz{} to \AblNoFNadirMeanHz~mHz, and
-increase the nominal cost in every seed pair (differences
-\AblNoFPairDiffs; mean \AblNoFPairMean). Halving $w_f$ moves the policy
-in the same direction (reserve \AblWfLowReserveMeanMw~MW, paired cost
-differences \AblWfLowPairDiffs), and doubling it raises the reserve to
-\AblWfHighReserveMeanMw~MW at the price of more undervoltage
-(\AblWfHighUvPuH~p.u.$\cdot$h against \AblRefUvPuH). The reserve
-allocation of Fig.~\ref{fig:policy} is therefore controlled by the
-frequency weight, and the nominal $w_f=4$ sits between the two extremes.
-
-\emph{Voltage weight.} Doubling $w_V$ reduces undervoltage to
-\AblWvHighUvPuH~p.u.$\cdot$h but cuts the reserve by
-\AblWvHighReserveRedPct\% (\AblWvHighReserveMeanMw~MW) and raises the terminal SoC deficit to
-\AblWvHighSocDefPct\%, because the policy discharges more in the evening
-and recharges less. Halving $w_V$ does the opposite. The two weights
-thus trade voltage support against reserve and end-of-day energy in the
-expected directions.
-
-\emph{Why some variants show a lower total cost than the reference.}
-Removing the overvoltage or throughput term, halving $w_V$, or
-doubling $w_f$ yields a lower mean nominal cost than the reference
-(Tables~\ref{tab:ablation} and \ref{tab:sensitivity}),
-which at first sight suggests that these terms are harmful. The cost
-decomposition shows otherwise. The voltage, frequency, and throughput
-components of the reference and of these variants differ by only a few
-units (voltage \AblRefCostV{} against \AblNoOVCostV{} and
-\AblNoDegCostV; frequency \AblRefCostF{} against \AblNoOVCostF{} and
-\AblNoDegCostF). Almost the entire difference comes from the terminal
-SoC term, which is \AblRefCostTerm{} for the reference,
-\AblNoOVCostTerm{} without the overvoltage term, \AblNoDegCostTerm{}
-without the throughput term, \AblWvLowCostTerm{} with $w_V=25$, and
-\AblWfHighCostTerm{} with $w_f=8$. This
-term is paid once per episode and is the slowest part of the reward to
-learn: at 200\,000 steps the three reference seeds leave terminal
-deficits of \AblRefSeedSocDefs{} percentage points (seed costs
-\AblRefSeedCosts), whereas the 400\,000-step policies of
-Table~\ref{tab:test} reach \TPPOSocDefPct\%. The apparent advantage of the variants is therefore a
-training-budget effect on a term unrelated to the removed one, and it is
-not statistically distinguishable from the reference (Welch tests on
-seed means, $p=\AblNoOVPval$ and $p=\AblNoDegPval$; paired differences
-\AblNoOVPairDiffs{} and \AblNoDegPairDiffs). Consistent with this, the
-200\,000-step runs with large terminal deficits have not met the
-convergence criterion of Section~\ref{sec:ppo} (validation cost still
-changing by up to \AblNoOVConvMax\% over the final 50\,000 steps). The
-overvoltage term has little effect on the test days because
-overvoltage is rare for every policy, and the throughput term with
-$w_{\mathrm{deg}}=0.05$ is a minor part of the cost. We keep both terms
-because they encode constraints that matter on days the test set does
-not represent, but the evidence here does not show that they improve
-performance.
+Tables~\ref{tab:ablation} and \ref{tab:sensitivity} retrain the policy
+with modified rewards at the full budget of 400\,000 steps, with five
+seeds for the ablations and three for the weight variants, and evaluate
+every variant with the nominal cost. All variants satisfy the
+convergence criterion (largest change over the final 50\,000 steps
+\AblConvMaxAll\%), which the first version of this work could not claim
+for its 200\,000-step variants. Each row reports the seed-paired
+difference of the daily cost to the reference and its bootstrap 95\%
+confidence interval, so that the size of an effect can be read against
+the seed-to-seed spread. The nominal cost is insensitive to the
+reward terms: removing the frequency terms raises it by
+\AblNoFPairMean{} [\AblNoFPairLo, \AblNoFPairHi], removing the
+overvoltage term by \AblNoOVPairMean{} [\AblNoOVPairLo, \AblNoOVPairHi]
+and removing the throughput term changes it by \AblNoDegPairMean{}
+[\AblNoDegPairLo, \AblNoDegPairHi], all below 1\% of the reference,
+and halving or doubling $w_V$ or $w_f$ moves it by at most
+\AblWvLowPairMean. The terms show instead in the quantities they
+price. Without the frequency terms the mean nadir rises from
+\AblMainNadirMeanHz{} to \AblNoFNadirMeanHz~mHz, the upward reserve
+falls from \AblMainReserveUpMeanMw{} to \AblNoFReserveUpMeanMw~MW and
+the throughput rises from \AblMainThroughputMwh{} to
+\AblNoFThroughputMwh~MWh, because the policy no longer holds back
+discharge for reserve; without the throughput term the throughput
+rises to \AblNoDegThroughputMwh~MWh at an unchanged cost; and the
+overvoltage term acts on an indicator that is already near zero
+(OV of \AblMainOvPuH~p.u.$\cdot$h). The small cost effects have two causes that the cost
+decomposition makes visible. The frequency component is the largest
+part of the reference cost (\AblMainCostF{} of \AblMainCostTot) but it
+is almost the same for every variant (\AblNoFCostF{} without the
+frequency terms, \AblGsdeOnlyCostF{} for the worst exploration
+variant), because the nadir is set mainly by the disturbance and the
+plant, and the committed reserve moves it by a few mHz within the
+range that the network-aware headroom allows. The voltage component
+(\AblMainCostV{} for the reference) is where the policies differ, and
+the reward variants hold it within \AblNoFCostV{} to \AblWvLowCostV{}
+while the exploration variants let it rise to \AblSquashOnlyCostV{} and
+\AblGsdeOnlyCostV. The terminal-energy requirement and the
+network-aware reserve are enforced by the dispatch layer, so the
+reward no longer has to buy feasibility, as it did in the first
+version. The practical reading is that the weights can be set from the
+operator's prices for the services without re-tuning the learning,
+within the factor-of-two range tested here, and that the choice of
+exploration scheme matters more than any weight.
 
 \input{table_ablation.tex}
 \input{table_sensitivity.tex}
 
+\subsection{Battery Degradation}
+\label{sec:degradation}
+
+The throughput term of \eqref{eq:cost} is a linear proxy, and the
+reviewer's question whether the lower technical penalty of the
+coordinated controllers is bought with battery wear deserves a
+cycle-based answer. Table~\ref{tab:degradation} reports, per
+representative feeder fleet, the equivalent full cycles of the
+scheduled and the regulation throughput and the fade increment of the
+semi-empirical cycle-counting model of \cite{Xu2018} (rainflow on the
+hourly SoC trajectory, SoC-dependent calendar and cycle stress, with
+the regulation energy of each hour represented as 60 shallow cycles).
+The fleet under PPO completes \DegPPOEfc{} equivalent full cycles per
+day, of which \DegPPOEfcReg{} (\DegPPORegSharePct\%) come from
+regulation, against \DegJMPCEfc{} for JMPC, \DegDAOEfc{} for DAO,
+\DegRBEfc{} for RB and \DegUCEfc{} for UC. The fade increment per day
+is \DegPPOFadeUpct{} millionths of a percent for PPO against
+\DegJMPCFadeUpct{} for JMPC and \DegUCFadeUpct{} for UC, that is
+\DegPPOvsJMPCFadePct\% more than JMPC and \DegPPOvsUCFadePct\% relative
+to uncontrolled charging; \DegPPORegFadeSharePct\% of the PPO increment
+is attributed to the regulation micro-cycles under the conservative
+60-cycles-per-hour representation. Extrapolated linearly, the
+increments correspond to \DegPPOYearPct\% of capacity per year for PPO
+and \DegUCYearPct\% for UC in the cycle-plus-calendar terms of the
+model, which is small against the calendar ageing that dominates the
+first years of this model and means that the technical gains of
+Table~\ref{tab:test} are not bought with a large wear penalty under
+these assumptions. The account has clear limits: the model is a
+cell-level fit at 25~$^\circ$C with no rate dependence, the fleet SoC
+trajectory stands for every vehicle, and the shallow-cycle
+representation of the regulation energy is an upper estimate. An
+owner-facing V2G contract would price this wear; the degradation term
+of the reward can carry such a price once a market model is added.
+
+\input{table_degradation.tex}
+
 \subsection{Limitations}
 \label{sec:limits}
 
-Several simplifications bound the conclusions. Each area's
-distribution system is represented by identical copies of one feeder,
-so feeder diversity and the coupling between distribution voltages and
-transmission-level frequency are not captured. The fleet is modeled as
-one aggregated battery per feeder; individual departure constraints,
-charger heterogeneity, and battery aging physics are not modeled, and
-the throughput term is only a proxy for degradation. Reactive-power
-capability of the chargers, which is effective for voltage control
-\cite{HuEtAl2022}, is not used. The load, PV, and availability profiles
-are synthetic, and the LFC model is linearized with representative
-parameters rather than identified from a specific system.
+The study has the following limitations. The two areas are
+represented by identical copies of one feeder each, which makes the
+area fleet power an exact multiple of the feeder quantities; a
+distribution of feeder types would spread the voltage effects over
+more hours. Charger reactive power is not used, although it is an
+effective voltage-support resource \cite{HuEtAl2022}. The load, PV and
+availability profiles are synthetic, and the LFC model is linearized
+with representative parameters rather than identified from a specific
+system. The uniform branch rating of 500~A is an assumption in the
+absence of published ratings for the Baran--Wu feeder; it does not
+bind in any evaluated hour, so the voltage band is the active network
+constraint of the reserve. The regulation energy of the fast layer is
+integrated with the decomposed treatment, which understates the exact
+value by about \TrkPPOGrossDecRatio{} of it (Table~\ref{tab:regenergy}).
 
-Several further simplifications concern the path from the simulated
-aggregator to a deployed one, and they limit the scope of the
-conclusions as follows. (i) \emph{Forecast errors.} The agent
-receives the hour-ahead load, PV, and availability without error.
-With real forecasts the voltage effect of a set-point would be
-mis-estimated by the forecast error of the net load on the feeder,
-and a policy trained on perfect foresight can be over-confident; the
-stress days vary the level of load and participation but not the
-forecast accuracy, so the robustness reported in
-Section~\ref{sec:stress} does not cover this. (ii) \emph{Communication
-and actuation delays.} The droop response is modeled with a single
-0.15-s converter lag. Aggregator-level delays of several hundred
-milliseconds to seconds, and their time variation, are known to
-reduce the damping of the LFC loop and can destabilize it when the
-V2G gain is large \cite{KoSung2018}; our fast-layer results assume
-that the droop is implemented locally at the charger with a
-broadcast gain, which avoids the delay but requires the reserve share
-to be communicated in advance. (iii) \emph{Charger and vehicle
-heterogeneity.} All chargers are 7.4~kW bidirectional units with the
-same efficiency, and all vehicles have 60-kWh batteries and the same
-daily driving energy; the dispersion of ratings, efficiencies, SoC,
-and departure times in a real fleet reduces the deliverable power
-near the limits (Section~\ref{sec:fleet}) and would require a
-vehicle-level allocation layer below the aggregator. (iv)
-\emph{Converter dynamics.} The chargers are represented by a
-first-order lag and a saturation; current limits, phase-locked-loop
-and control-loop dynamics, and the reactive-power capability that is
-effective for voltage control \cite{HuEtAl2022} are omitted, so the
-fast-layer response is idealized. (v) \emph{Parameter uncertainty.}
-The LFC parameters (inertia, damping, governor and turbine time
-constants, tie-line stiffness) and the fleet parameters are fixed at
-representative values; the policy was not trained or tested across
-their plausible ranges, and the reserve allocation it learned is tied
-to the inertia profile assumed here. These five items define the
-conditions under which the reported gains hold. Extending the
-training distribution to forecast errors, delays, and parameter
-ranges, and adding a vehicle-level dispatch layer, are the steps
-needed before the policy could be considered for field use.
+The vehicle-level validation of Section~\ref{sec:vehicle} shows that
+the aggregate model overstates the deliverable upward reserve by the
+ratios reported there and that a vehicle-level allocation layer is
+needed in a deployment; the present dispatch layer allocates nothing
+below the aggregator. The robustness study of Section~\ref{sec:robust}
+covers forecast errors, unexpected departures, delay and parameter
+variations one at a time and in one combination, with the policy
+trained on nominal conditions; training on these perturbations is the
+natural next step and was not done here. The benchmark ladder shows
+that a model-based joint MPC with the exact plant model and perfect
+foresight is \LadderLearnPct\% better than the learned policy on the
+test days, so the case for reinforcement learning in this problem rests
+on its run-time simplicity and on its behavior under model and
+forecast mismatch, not on a nominal performance advantage. The
+degradation account uses a cell-level model and a fleet-average SoC.
+Finally, the cost is a technical penalty with weights chosen for
+balance; an economic objective would require a market model and may
+change the allocation the policy learns.
 
 % ============================================================
 \section{Conclusion}
@@ -674,60 +744,56 @@ needed before the policy could be considered for field use.
 % ============================================================
 
 This paper formulated the coordination of V2G voltage support and
-frequency reserve as a two-time-scale control problem and solved it
-with PPO. The hourly decision of each area aggregator consists of a
-fleet set-point and a reserve share. The set-point is evaluated by AC
-power flow on IEEE 33-bus feeders and an energy-consistent fleet model,
-and the reserve determines the gain and saturation of a V2G droop loop
-in a dynamic two-area LFC model with inertia, governors, a tie line,
-and AGC. All quantities are expressed in physical units, and the
-models were verified against pandapower and closed-form results.
+frequency reserve as a two-time-scale control problem and built a
+dispatch layer that makes the two hourly decisions physically feasible
+before they reach the plant: a projection onto a dynamically computed
+terminal-energy requirement, and a network-aware asymmetric reserve
+whose upward and downward limits come from the AC power flow of the
+feeder under full activation. The decisions are evaluated on a
+branch-resolved power flow of IEEE 33-bus feeders and on a dynamic
+two-area LFC model with an energy balance that includes the droop
+energy and closes to numerical precision.
 
-Across \NSeed{} training seeds and 30 held-out days, the learned policy
-reduced the daily cost by \TRedCostDAO\% relative to a perfect-foresight
-day-ahead optimization with fixed reserve, by \TRedCostRB\% relative to
-a rule-based volt-watt and droop controller, and by \TRedCostUC\%
-relative to uncontrolled charging. Undervoltage fell by
-\TRedUvPuHDAO\% relative to the day-ahead optimization, the mean
-frequency nadir by \TRedNadirMeanHzDAO\%, and the terminal SoC deficit
-from \TDAOSocDefPct\% to \TPPOSocDefPct\%. The policy learned to hold
-reserve mainly where and when vehicles are plugged in, including the
-low-inertia midday hours in the workplace area, and to release it when
-converter capacity is needed for voltage support. The advantage over
-the day-ahead benchmark persists when that benchmark is re-optimized
-for every reserve share between 0 and 0.6 and even against a per-day
-oracle choice of the share (Table~\ref{tab:daorho}).
-
-Three further checks bound these results. The cost is a dimensionless
-weighted penalty rather than a monetary cost, and the voltage gains
-are a reduction of undervoltage on a weak feeder, not compliance with
-the band in every hour. A momentary activation of the committed
-reserve in the downward direction can push additional hours of the
-feeder below the band; at the activation levels reached by the
-simulated disturbances the effect is small, but it grows with the
-committed reserve and should be limited by a voltage-aware reserve
-rule. When the test days are run consecutively without resetting the
-fleet energy, the residential fleet drifts to a lower SoC with every
-controller, least with PPO, which shows that the soft terminal
-penalty does not by itself guarantee a sustainable energy state. On
-out-of-distribution stress days the policy kept the lowest cost but
-showed larger SoC deficits and more frequent shallow violations,
-which marks the limits of the training distribution.
-
-Future work will add charger reactive power, forecast uncertainty,
-communication delays, heterogeneous feeders and fleets, electricity-cost
-terms in the objective, a voltage-aware limit on the droop power, and
-constrained RL formulations that enforce terminal energy requirements
-as hard constraints.
+Against a ladder of benchmarks, the main findings are these. Deciding
+the set-point and the reserve share together with the complete
+objective, rather than optimizing the feeder schedule with a fixed
+reserve, lowers the daily performance cost by \LadderJointPct\% on the
+test days; closed-loop re-planning adds little when forecasts are
+exact. A PPO policy trained once recovers all but \LadderLearnPct\% of
+the model-based joint MPC with exact model and perfect foresight,
+holds more upward reserve and obtains the lowest frequency nadir, at a
+run-time cost of milliseconds and without a model or solver. The
+projected terminal requirement keeps the fleet energy sustainable over
+30 consecutive days with zero unmet mobility energy for every
+controller, which the soft penalty of the first version did not
+achieve. The network-aware reserve shows that the downward frequency
+response of a residential V2G fleet is small in the evening on a weak
+feeder for any controller, because the feeder is already at its voltage
+limit; a symmetric reserve assumption would over-count it. The
+vehicle-level validation quantifies how much of the aggregate upward
+reserve is deliverable by a dispersed fleet, least in the evening and
+at low SoC, and that a departure-aware allocation rule, not the
+policy, decides whether the aggregation costs the owners trip energy.
+The robustness study shows that the learned policy and the model-based
+benchmark degrade together under parameter variations, that the policy
+moves ahead of the benchmark only when the forecast error is large,
+and that a delayed droop loop needs a gain cap that the stability scan
+provides. The degradation account finds that the
+additional cycling of the coordinated controllers is small against
+calendar ageing in the model used. Future work will let the vehicle-level
+allocation layer re-commit the reserve from the actual headroom,
+train on forecast errors and delays, add charger reactive power,
+heterogeneous feeders, and an economic objective.
 
 \section*{Data and Code Availability}
-The simulation environment, training and evaluation scripts, trained
-policies, and the data behind every table and figure are available at
-\url{https://github.com/kenoto99/v2g-ppo-two-area} (release v3.0.1;
-archived on Zenodo, DOI: \url{https://doi.org/10.5281/zenodo.23851585}).
+The simulation code, the trained policies, all per-day evaluation
+records, the checksums of every result file, the exact package
+versions, and the verification script that recomputes every number in
+this paper are available at
+\url{https://github.com/kenoto99/v2g-ppo-two-area} (release v4.0;
+archived on Zenodo, DOI: \textcolor{red}{[new Zenodo DOI of release v4.0]}).
 
 \section*{Acknowledgment}
-The authors used an AI assistant (Claude, Anthropic) to help implement
-and debug the simulation code and to edit the language of the
-manuscript. All models, parameters, results, and interpretations were
-checked by the authors, who take full responsibility for the content.
+The authors thank the reviewers of the earlier versions of this
+manuscript, whose comments led to the model and the benchmarks
+reported here.

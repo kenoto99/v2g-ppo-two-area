@@ -1,32 +1,65 @@
-\documentclass[tikz,border=2pt]{standalone}
+\documentclass[tikz,border=3pt]{standalone}
 \usepackage{mathptmx}
-\usetikzlibrary{arrows.meta,positioning,fit,calc}
+\usepackage{amssymb}
+\usetikzlibrary{arrows.meta,positioning,calc}
 \begin{document}
-\begin{tikzpicture}[
+\begin{tikzpicture}[x=1cm,y=1cm,
   font=\footnotesize,
-  box/.style={draw, rounded corners=1.5pt, align=center, inner sep=3pt, line width=0.5pt, fill=white},
-  agent/.style={box, fill=blue!6},
-  slow/.style={box, fill=orange!8},
-  fast/.style={box, fill=teal!8},
-  arr/.style={-{Stealth[length=4pt]}, line width=0.5pt},
-  lbl/.style={font=\scriptsize, align=center}
+  blk/.style={draw, align=center, inner sep=4pt, line width=0.5pt, fill=white},
+  arr/.style={-{Stealth[length=4pt,width=3pt]}, line width=0.55pt},
+  sig/.style={font=\scriptsize, align=center, inner sep=1.5pt, fill=white},
+  ttl/.style={font=\scriptsize\bfseries}
 ]
-\node[agent, minimum width=3.4cm] (agent) {\textbf{PPO agent}\\Gaussian actor and critic\\(18--128--128, tanh)};
-\node[box, right=1.0cm of agent, minimum width=3.6cm] (dec) {\textbf{Action decoding}\\clip $a_t\in[-1,1]^4$\\$P^{\mathrm{set}}_{i,t}$, $\rho_{i,t}$, $R_{i,t}$\\SoC and availability limits};
-\draw[arr] (agent) -- node[above, lbl]{$\mathbf{a}_t$} (dec);
-
-\node[slow, below left=0.9cm and -1.2cm of dec, minimum width=3.3cm] (pf) {\textbf{Slow layer, $\Delta t=1$ h}\\Area 1 and Area 2\\IEEE 33-bus feeders\\AC power flow (BFS)};
-\node[fast, below right=0.9cm and -1.2cm of dec, minimum width=3.3cm] (lfc) {\textbf{Fast layer, 20 ms step}\\two-area LFC, 60 s window\\inertia, governor, tie line,\\AGC, saturated V2G droop};
-\node[slow, below=0.55cm of pf, minimum width=3.3cm] (soc) {\textbf{EV fleet energy}\\$\eta_{\mathrm{ch}}$, $\eta_{\mathrm{dis}}$, driving use\\SoC $\in[0.2,0.9]$};
-\draw[arr] (dec.south) ++(-0.6,0) |- ($(pf.north)+(0,0.25)$) -| (pf.north) node[pos=0.0, left, lbl]{$P^{\mathrm{set}}_{i,t}$};
-\draw[arr] (dec.south) ++(0.6,0) |- ($(lfc.north)+(0,0.25)$) -| (lfc.north) node[pos=0.0, right, lbl]{$R_{i,t}$, $H_{i,t}$};
-\draw[arr] (pf) -- (soc);
-
-\node[box, below=0.55cm of lfc, minimum width=3.3cm] (rew) {\textbf{Hourly cost and reward}\\voltage band, nadir, tie line,\\throughput, terminal SoC};
-\draw[arr] (lfc) -- node[right, lbl]{$\Delta f_i$, $\Delta P_{\mathrm{tie}}$} (rew);
-\draw[arr] (soc.east) -- node[below, lbl]{SoC$_{i,t}$} (soc.east -| rew.west);
-\draw[arr] (pf.east) -- ++(0.45,0) |- node[pos=0.3, left, lbl]{$V_{k,t}$,\\ losses} ($(rew.west)+(0,0.3)$);
-\draw[arr] (rew.south) -- ++(0,-0.35) -| node[pos=0.25, below, lbl]{$r_t$, $\mathbf{o}_{t+1}$ (load, PV, availability, SoC, forecast voltages, inertia)} ([xshift=-0.3cm]agent.west) -- (agent.west);
-\node[lbl, above=0.15cm of agent] {\textbf{Training:} 4 parallel environments, 400k steps, 5 seeds};
+% ---------------------------------------------------------------- blocks
+\node[blk, fill=black!6, text width=2.9cm, minimum height=1.9cm] (agent) at (-0.5,0)
+  {\textbf{Aggregator policy}\\[1pt] PPO actor (trained,\\then fixed)\\ 20 inputs, Gaussian\\ output $\mathbf{a}_t\in\mathbb{R}^4$};
+\node[blk, text width=3.55cm, minimum height=1.9cm] (disp) at (4.55,0)
+  {\textbf{Dispatch layer}\\[1pt] clip $\mathbf{a}_t$ to $[-1,1]^4$\\ energy projection against\\ the requirement $E^{\mathrm{req}}_{i,t}$\\
+   reserve headroom in energy,\\ voltage band and branch rating\\ $\Rightarrow P^{\mathrm{set}}_{i,t},\,R^{\uparrow}_{i,t},\,R^{\downarrow}_{i,t}$};
+\node[blk, text width=3.45cm, minimum height=1.45cm] (pf) at (9.55,1.35)
+  {\textbf{Distribution layer} ($1$ h)\\[1pt] IEEE 33-bus feeder per area,\\ $N_f=25$ copies, AC power flow\\ (BFS): $V_k$, currents, losses};
+\node[blk, text width=3.45cm, minimum height=1.45cm] (lfc) at (9.55,-1.35)
+  {\textbf{Frequency layer} ($20$ ms)\\[1pt] two-area LFC, 60 s window:\\ inertia $H_i(t)$, governors, tie line,\\ AGC, asymmetric V2G droop};
+\node[blk, text width=2.75cm, minimum height=1.9cm] (cost) at (14.1,0)
+  {\textbf{Hourly cost} $c_t$\\[1pt] voltage band, nadir,\\ tie line, throughput\\ (scheduled and regulation),\\ unmet energy, terminal};
+\node[blk, text width=5.0cm, minimum height=1.3cm] (fleet) at (4.55,-3.2)
+  {\textbf{Aggregate fleet energy}\\[1pt] $E_{i,t+1}=E_{i,t}-\Delta E^{\mathrm{drive}}_{i,t}-P^{\mathrm{dis}}_{i,t}/\eta_{\mathrm{dis}}+\eta_{\mathrm{ch}}P^{\mathrm{ch}}_{i,t}+\Delta E^{\mathrm{reg}}_{i,t}$\\[1pt]
+   $E^{\min}\le E_{i,t}\le E^{\max}$};
+% ---------------------------------------------------------------- forward signals
+\draw[arr] (agent) -- node[sig, above, align=center]{$\mathbf{a}_t=$\\$(p_1,p_2,\rho_1,\rho_2)$} (disp);
+\coordinate (split) at ($(disp.east)+(0.55,0)$);
+\draw[line width=0.55pt] (disp.east) -- (split);
+\draw[arr] (split) |- node[sig, above, pos=0.75]{$P^{\mathrm{set}}_{i,t}$} (pf.west);
+\draw[arr] (split) |- node[sig, above, pos=0.75]{$R^{\uparrow}_{i,t},\ R^{\downarrow}_{i,t}$} (lfc.west);
+\coordinate (join) at ($(cost.west)+(-0.55,0)$);
+\draw[line width=0.55pt] (pf.east) -| node[sig, above, pos=0.25]{$V_{k,t}$} (join);
+\draw[line width=0.55pt] (lfc.east) -| node[sig, below, pos=0.25]{$\Delta f_i(\tau),\ \Delta P_{\mathrm{tie}}(\tau)$} (join);
+\draw[arr] (join) -- (cost.west);
+% fleet energy coupling
+\draw[arr] ($(disp.south)+(0.4,0)$) -- node[sig, right]{$P^{\mathrm{set}}_{i,t}$} ($(fleet.north)+(0.4,0)$);
+\draw[arr] (lfc.south) -- ++(0,-0.65) -| node[sig, above, pos=0.3]{$\Delta E^{\mathrm{reg}}_{i,t}$ (droop energy)} ($(fleet.east)+(0,0.2)$) ;
+\draw[arr] ($(fleet.north)+(-0.4,0)$) -- node[sig, left]{$E_{i,t}$} ($(disp.south)+(-0.4,0)$);
+% feedback to the agent
+\draw[arr] (cost.south) -- ++(0,-4.35) -| ($(agent.west)+(-0.55,0)$) -- (agent.west);
+\node[sig, anchor=north] at (6.8,-4.55)
+  {$r_t=-0.1\,c_t$ and $\mathbf{o}_{t+1}$: time of day, forecast load, PV and availability, forecast feeder voltages, inertia, SoC$_i$, margin $(E_{i,t}-E^{\mathrm{req}}_{i,t})/E^{\mathrm{cap}}$};
+% ---------------------------------------------------------------- time-scale strip
+\begin{scope}[shift={(-1.45,-6.6)}]
+  \node[ttl, anchor=west] at (0,0.6) {Time scales};
+  \draw[line width=0.5pt] (0,0) -- (8.4,0);
+  \foreach \x in {0,0.35,...,8.4} {\draw[line width=0.4pt] (\x,-0.07) -- (\x,0.07);}
+  \foreach \x/\l in {0/12:00,1.4/16:00,2.8/20:00,4.2/00:00,5.6/04:00,7.0/08:00,8.4/12:00} {\node[font=\tiny, below] at (\x,-0.08) {\l};}
+  \node[font=\scriptsize, above] at (4.2,0.1) {24 hourly decisions, one episode (12:00 to 12:00 next day)};
+  \draw[line width=0.5pt] (9.6,0) -- (15.4,0);
+  \draw[line width=0.5pt] (9.6,-0.07) -- (9.6,0.07); \draw[line width=0.5pt] (15.4,-0.07) -- (15.4,0.07);
+  \draw[line width=0.5pt] (9.79,-0.07) -- (9.79,0.07);
+  \node[font=\tiny, below] at (9.6,-0.08) {0 s}; \node[font=\tiny, above] at (9.79,0.08) {2 s}; \node[font=\tiny, below] at (15.4,-0.08) {60 s};
+  \node[font=\scriptsize, above] at (12.7,0.1) {fast-layer window of each hour: 3000 steps of 20 ms, load step at 2 s};
+  \draw[line width=0.5pt, fill=black!15] (3.15,-0.04) rectangle (3.5,0.04);
+  \draw[line width=0.4pt] (3.15,-0.42) -- (9.6,-0.42) node[sig, midway, below]{one hour of the slow layer (21:00 to 22:00) expanded};
+  \draw[line width=0.4pt] (3.5,-0.42) -- (15.4,-0.42);
+  \draw[line width=0.4pt] (3.15,-0.42) -- (3.15,-0.08); \draw[line width=0.4pt] (3.5,-0.42) -- (3.5,-0.08);
+  \draw[line width=0.4pt] (9.6,-0.42) -- (9.6,-0.08); \draw[line width=0.4pt] (15.4,-0.42) -- (15.4,-0.08);
+\end{scope}
 \end{tikzpicture}
 \end{document}

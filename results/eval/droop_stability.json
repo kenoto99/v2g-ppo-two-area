@@ -1,0 +1,34 @@
+{
+ "0.0": {
+  "k_boundary_mw_per_hz": 300.0,
+  "k_tau": null
+ },
+ "0.1": {
+  "k_boundary_mw_per_hz": 300.0,
+  "k_tau": 30.0
+ },
+ "0.2": {
+  "k_boundary_mw_per_hz": 300.0,
+  "k_tau": 60.0
+ },
+ "0.3": {
+  "k_boundary_mw_per_hz": 160.0,
+  "k_tau": 48.0
+ },
+ "0.5": {
+  "k_boundary_mw_per_hz": 70.0,
+  "k_tau": 35.0
+ },
+ "0.75": {
+  "k_boundary_mw_per_hz": 50.0,
+  "k_tau": 37.5
+ },
+ "1.0": {
+  "k_boundary_mw_per_hz": 55.0,
+  "k_tau": 55.0
+ },
+ "1.5": {
+  "k_boundary_mw_per_hz": 120.0,
+  "k_tau": 180.0
+ }
+}

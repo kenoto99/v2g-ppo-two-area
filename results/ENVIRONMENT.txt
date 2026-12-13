@@ -1,7 +1,7 @@
-python 3.13.18 (Linux-6.18.44-fc-v185-x86_64-with-glibc2.39)
+python 3.13.18 (Linux-6.18.44-fc-v1607-x86_64-with-glibc2.39)
 numpy==2.4.6
 scipy==1.18.1
-torch==2.15.0+cu132
+torch==2.15.0+cpu
 gymnasium==1.4.0
 stable_baselines3==2.9.2
 pandapower==3.5.6

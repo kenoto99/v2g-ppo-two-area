@@ -2,7 +2,7 @@
 import numpy as np
 
 
-def rollout(env, controller=None, model=None, keep=False):
+def rollout(env, controller=None, model=None, keep=False, tanh_action=False):
     obs, _ = env.reset()
     if controller is not None:
         controller.reset(env)
@@ -21,6 +21,8 @@ def rollout(env, controller=None, model=None, keep=False):
                     a = dist.mode().cpu().numpy()[0]
                 else:
                     a = dist.distribution.mean.cpu().numpy()[0]
+                if tanh_action:            # squashed policy trained with the tanh action wrapper
+                    a = np.tanh(a)
         else:
             a = controller.act(env)
         obs, r, done, _, info = env.step(a)
@@ -31,8 +33,23 @@ def rollout(env, controller=None, model=None, keep=False):
     return rows
 
 
+def _g(rows, key, default=0.0):
+    return np.array([r.get(key, default) for r in rows])
+
+
 def daily_metrics(rows, env):
     c = env.c
+    nf = c["n_feeders"]
+    for r in rows:   # fields that the vehicle-level plant or older rows do not carry
+        for k, v in dict(reg_batt_mwh_dec=r.get("reg_batt_mwh", np.zeros(2)), reg_gross_mwh_dec=np.zeros(2),
+                         reg_out_mwh_w=np.zeros(2), reg_in_mwh_w=np.zeros(2), reg_batt_mwh_w=np.zeros(2),
+                         sched_batt_mwh=np.zeros(2), pw_excess_mw=np.zeros(2), res_excess_mw=np.zeros(2),
+                         e_viol_mwh=np.zeros(2), sust_margin_lo_mwh=np.ones(2), sust_margin_hi_mwh=np.ones(2),
+                         reg_batt_mwh_hour=np.zeros(2), reg_gross_mwh_w=np.zeros(2), e_drive_mwh=np.zeros(2),
+                         reserve_up_mw_area=r.get("reserve_mw_area", np.zeros(2)), reserve_dn_mw_area=r.get("reserve_mw_area", np.zeros(2)),
+                         proj_term=np.zeros(2, bool), req_short_mwh=np.zeros(2), iload=np.zeros(2), thr_reg_pct=np.zeros(2),
+                         reg_batt_mwh=np.zeros(2)).items():
+            r.setdefault(k, v)
     under = np.array([r["under"] for r in rows]); over = np.array([r["over"] for r in rows])
     vmin = np.array([r["vmin"] for r in rows]); vmax = np.array([r["vmax"] for r in rows])
     nadir = np.array([r["nadir_hz"] for r in rows]); rms = np.array([r["rms_hz"] for r in rows])
@@ -52,8 +69,18 @@ def daily_metrics(rows, env):
         rocof_max=float(rocof.max()),
         tie_rms_mw=float(np.mean([r["tie_rms_mw"] for r in rows])),
         reserve_mean_mw=float(res.sum(axis=1).mean()),
+        reserve_up_mean_mw=float(_g(rows, "reserve_up_mw_area").sum(axis=1).mean()),
+        reserve_dn_mean_mw=float(_g(rows, "reserve_dn_mw_area").sum(axis=1).mean()),
+        reserve_up_energy_mean_mw=float(_g(rows, "reserve_up_energy_mw_area", np.zeros(2)).sum(axis=1).mean()),
+        reserve_dn_energy_mean_mw=float(_g(rows, "reserve_dn_energy_mw_area", np.zeros(2)).sum(axis=1).mean()),
+        proj_term_events=int(_g(rows, "proj_term").sum()),
+        req_short_max_mwh=float(_g(rows, "req_short_mwh").max()),
+        iload_max=float(_g(rows, "iload").max()),
+        throughput_reg_mwh=float(sum(r["reg_gross_mwh_dec"].sum() for r in rows)),      # area level, gross regulation energy
+        cost_d=float(sum(r["cost"]["d"] for r in rows)), cost_u=float(sum(r["cost"]["u"] for r in rows)),
+        cost_t=float(rows[-1]["cost"]["t"]),
         soc_end_1=float(rows[-1]["soc"][0]), soc_end_2=float(rows[-1]["soc"][1]),
-        soc_def_pct=float(np.sum(np.maximum(0, np.array(env.sc["soc0"]) - rows[-1]["soc"])) * 100),
+        soc_def_pct=float(np.sum(np.maximum(0, env.e_target / env.e_cap - rows[-1]["soc"])) * 100),
         throughput_mwh=float(np.abs(p).sum() * c["n_feeders"]),     # area level
         loss_mwh=float(loss.sum()),                                 # per pair of feeders
         clip_events=int(clip.sum()),
@@ -89,6 +116,10 @@ def daily_metrics(rows, env):
         sust_margin_bind_hours=int(sum((r["sust_margin_lo_mwh"] < 1e-9).sum() + (r["sust_margin_hi_mwh"] < 1e-9).sum()
                                        for r in rows if (r["reserve_mw_area"] > 0).any())),
         hourly=dict(hour=[int(r["hour"]) for r in rows],
+                    reg_gross_mwh=np.array([r["reg_gross_mwh_dec"] for r in rows]).tolist(),
+                    reserve_up_mw=_g(rows, "reserve_up_mw_area").tolist(), reserve_dn_mw=_g(rows, "reserve_dn_mw_area").tolist(),
+                    e_req_end_mwh=_g(rows, "e_req_end_mwh", np.zeros(2)).tolist(),
+                    p_act_mw=(_g(rows, "p_act_mw", np.zeros(2)) * nf).tolist(),
                     rho=np.array([r["rho"] for r in rows]).tolist(),
                     p_area_mw=(p * c["n_feeders"]).tolist(),
                     reserve_mw=res.tolist(), vmin=vmin.tolist(), vmax=vmax.tolist(),

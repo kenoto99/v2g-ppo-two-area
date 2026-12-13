@@ -1,0 +1,30 @@
+\begin{table*}[!t]
+\caption{Robustness on the 30 test days to conditions outside the training distribution. All perturbations act on the plant; PPO uses its trained weights and JMPC plans with the nominal model and the (perturbed) forecast. Costs are daily performance costs; the change columns are relative to the nominal case of the same controller; PPO values are the mean $\pm$ standard deviation over five seeds. No case produces unmet driving energy; the terminal deficit is the mean residual against the projected requirement in SoC percentage points.}
+\label{tab:robust}
+\centering
+\scriptsize
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{p{5.6cm}ccccccccc}
+\toprule
+\textbf{Case} & \textbf{RB} & \textbf{JMPC} & \textbf{Change} & \textbf{PPO} & \textbf{Change} & \textbf{PPO UV} & \textbf{PPO nadir} & \textbf{PPO term.} & \textbf{PPO vs. JMPC}\\
+ & \textbf{cost} & \textbf{cost} & \textbf{(\%)} & \textbf{cost} & \textbf{(\%)} & \textbf{(p.u.$\cdot$h)} & \textbf{(mHz)} & \textbf{def. (\%)} & \textbf{(\% lower)}\\
+\midrule
+Nominal (training conditions) & 264.7 & 139.4 & 0.0 & 143.6 $\pm$ 0.7 & 0.0 & 1.10 & 48.8 & 0.00 & -3.0 \\
+Forecast error 5/15/10\% (load/PV/avail.) & 263.3 & 144.7 & 3.8 & 144.7 $\pm$ 0.7 & 0.8 & 1.11 & 48.9 & 0.21 & 0.0 \\
+Forecast error 10/30/20\% & 263.8 & 154.5 & 10.8 & 147.6 $\pm$ 0.7 & 2.8 & 1.17 & 48.9 & 0.40 & 4.4 \\
+Unexpected departures (15\%/h, 15--30\% of fleet) & 262.7 & 142.0 & 1.9 & 146.1 $\pm$ 0.7 & 1.8 & 1.14 & 48.9 & 0.19 & -2.9 \\
+Droop delay 0.5 s & 317.8 & 310.1 & 122.4 & 317.3 $\pm$ 5.0 & 121.0 & 1.10 & 166.6 & 0.00 & -2.3 \\
+Droop delay 1.0 s & 280.3 & 278.1 & 99.5 & 282.8 $\pm$ 5.7 & 97.0 & 1.10 & 125.6 & 0.00 & -1.7 \\
+Inertia $\times0.7$ & 277.7 & 151.9 & 9.0 & 155.7 $\pm$ 0.8 & 8.5 & 1.10 & 57.7 & 0.00 & -2.5 \\
+Inertia $\times1.3$ & 256.7 & 131.9 & -5.4 & 136.2 $\pm$ 0.7 & -5.2 & 1.10 & 43.3 & 0.00 & -3.2 \\
+Damping $\times0.7$ & 266.0 & 140.7 & 0.9 & 144.8 $\pm$ 0.7 & 0.9 & 1.10 & 49.4 & 0.00 & -3.0 \\
+$T_g,T_t\times1.3$ & 273.2 & 147.3 & 5.7 & 151.3 $\pm$ 0.8 & 5.4 & 1.10 & 51.7 & 0.00 & -2.7 \\
+$T_{\mathrm{ev}}=0.5$ s & 268.8 & 144.5 & 3.6 & 148.9 $\pm$ 0.7 & 3.7 & 1.10 & 51.2 & 0.00 & -3.1 \\
+$\delta$ replaced by 1 in the observation & 264.7 & 139.4 & 0.0 & 143.5 $\pm$ 0.7 & 0.0 & 1.10 & 48.8 & 0.00 & -3.0 \\
+Combined: forecast 5/15/10\%, departures 10\%, delay 0.5 s, $T_{\mathrm{ev}}=0.3$ s, inertia $\times0.8$ & 359.2 & 370.1 & 165.5 & 379.1 $\pm$ 6.2 & 164.0 & 1.15 & 196.2 & 0.27 & -2.4 \\
+Droop delay 0.5 s, gain capped at 50 MW/Hz & 279.8 & 153.4 & 10.1 & 158.3 $\pm$ 0.5 & 10.2 & 1.09 & 55.2 & 0.00 & -3.2 \\
+Droop delay 1.0 s, gain capped at 25 MW/Hz & 275.7 & 153.9 & 10.4 & 158.9 $\pm$ 0.5 & 10.7 & 1.09 & 54.4 & 0.00 & -3.3 \\
+Combined, gain capped at 50 MW/Hz & 309.7 & 180.4 & 29.4 & 178.7 $\pm$ 0.6 & 24.5 & 1.14 & 66.7 & 0.28 & 1.0 \\
+\bottomrule
+\end{tabular}
+\end{table*}

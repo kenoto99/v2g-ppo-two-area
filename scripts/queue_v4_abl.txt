@@ -1,0 +1,43 @@
+# reward ablations: full budget, five seeds (same as the main policies)
+noF 0 400000 --cfg {"w_f":0,"w_tie":0}
+noF 1 400000 --cfg {"w_f":0,"w_tie":0}
+noF 2 400000 --cfg {"w_f":0,"w_tie":0}
+noF 3 400000 --cfg {"w_f":0,"w_tie":0}
+noF 4 400000 --cfg {"w_f":0,"w_tie":0}
+noDeg 0 400000 --cfg {"w_deg":0}
+noDeg 1 400000 --cfg {"w_deg":0}
+noDeg 2 400000 --cfg {"w_deg":0}
+noDeg 3 400000 --cfg {"w_deg":0}
+noDeg 4 400000 --cfg {"w_deg":0}
+noOV 0 400000 --cfg {"w_ov":0}
+noOV 1 400000 --cfg {"w_ov":0}
+noOV 2 400000 --cfg {"w_ov":0}
+noOV 3 400000 --cfg {"w_ov":0}
+noOV 4 400000 --cfg {"w_ov":0}
+# bounded-action variants, three seeds, full budget: squash+gSDE, squash only, gSDE only
+squash 0 400000 --squash
+squash 1 400000 --squash
+squash 2 400000 --squash
+squashonly 0 400000 --squash-only
+squashonly 1 400000 --squash-only
+squashonly 2 400000 --squash-only
+gsdeonly 0 400000 --gsde-only
+gsdeonly 1 400000 --gsde-only
+gsdeonly 2 400000 --gsde-only
+# disturbance-scale parameter not observed
+nodelta 0 400000 --cfg {"obs_dist_scale":false}
+nodelta 1 400000 --cfg {"obs_dist_scale":false}
+nodelta 2 400000 --cfg {"obs_dist_scale":false}
+# weight sensitivity, three seeds, full budget
+wV25 0 400000 --cfg {"w_v":25}
+wV25 1 400000 --cfg {"w_v":25}
+wV25 2 400000 --cfg {"w_v":25}
+wV100 0 400000 --cfg {"w_v":100}
+wV100 1 400000 --cfg {"w_v":100}
+wV100 2 400000 --cfg {"w_v":100}
+wF2 0 400000 --cfg {"w_f":2}
+wF2 1 400000 --cfg {"w_f":2}
+wF2 2 400000 --cfg {"w_f":2}
+wF8 0 400000 --cfg {"w_f":8}
+wF8 1 400000 --cfg {"w_f":8}
+wF8 2 400000 --cfg {"w_f":8}

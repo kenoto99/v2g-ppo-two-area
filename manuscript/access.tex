@@ -15,7 +15,7 @@
 % Draft markup: citations in red and red [CITE] tags for statements
 % that still need a source. Set \draftmarkupfalse for the clean
 % submission copy.
-\newif\ifdraftmarkup \draftmarkuptrue
+\newif\ifdraftmarkup \draftmarkupfalse
 \ifdraftmarkup
   \let\origcite\cite
   \renewcommand{\cite}[1]{\textcolor{red}{\origcite{#1}}}

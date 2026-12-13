@@ -1,0 +1,30 @@
+{
+  "args": {
+    "seed": 4,
+    "steps": 400000,
+    "tag": "noF",
+    "cfg": "{\"w_f\":0,\"w_tie\":0}",
+    "squash": false,
+    "squash_only": false,
+    "gsde_only": false,
+    "n_envs": 4
+  },
+  "cfg": {
+    "w_f": 0,
+    "w_tie": 0
+  },
+  "env_version": "v4",
+  "wall_s": 2374.2163627147675,
+  "hyper": {
+    "lr": "3e-4 linear decay to 0",
+    "n_steps": 384,
+    "n_envs": 4,
+    "batch": 256,
+    "epochs": 10,
+    "gamma": 0.995,
+    "gae": 0.95,
+    "clip": 0.2,
+    "net": "128-128 tanh",
+    "log_std_init": -0.5
+  }
+}

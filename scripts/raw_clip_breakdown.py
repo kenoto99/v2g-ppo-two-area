@@ -28,6 +28,6 @@ for d in sorted(p for p in glob.glob("results/ppo_main_s*") if os.path.exists(f"
 ex = np.array(excess)
 out = dict(steps=n, components=names, frac_above=(cnt_hi / n).tolist(), frac_below=(cnt_lo / n).tolist(),
            frac_any=float(np.mean((ex > 0).any(axis=1))), frac_components=float(np.mean(ex > 0)),
-           median_excess_when_clipped=float(np.median(ex[ex > 0])) if (ex > 0).any() else 0.0)
+           median_excess=float(np.median(ex[ex > 0])) if (ex > 0).any() else 0.0, max_excess=float(ex.max()))
 json.dump(out, open("results/raw_clip_breakdown.json", "w"), indent=1)
 print(out)

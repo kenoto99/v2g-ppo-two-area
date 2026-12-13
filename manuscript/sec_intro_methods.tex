@@ -15,7 +15,7 @@ surplus photovoltaic (PV) output that would otherwise raise voltages
 above the statutory band \cite{AmamraMarco2019,HuEtAl2022,AnEtAl2024}.
 At the bulk-system level, fast converter control lets the same fleet
 respond to frequency deviations and support primary and secondary
-frequency control \cite{Lam2016,Izadkhast2015}. The two services draw
+frequency control \cite{Sortomme2011,Lam2016,Izadkhast2015}. The two services draw
 on the same converter rating and the same stored energy. A fleet that
 discharges at its full rating to lift an evening voltage profile has no
 headroom left for upward frequency response, and a fleet that has been
@@ -57,53 +57,96 @@ evaluation. Aggregate
 PEV models for primary frequency control have been extended with
 distribution losses and current limits \cite{Izadkhast2015,Izadkhast2016},
 yet the allocation of fleet capability between voltage support and
-frequency reserve is fixed in advance rather than optimized. Planning
-and stability studies on EV charging infrastructure in Thai networks
-\cite{YenchamchalitEtAl2018PSO,YenchamchalitEtAl2021LFO,Yenchamchalit2021,
-Kongjeen2019,Nuamkoksung2025} address siting, sizing, and oscillatory
-stability, which are complementary to operational coordination.
+frequency reserve is fixed in advance rather than optimized. The
+broader literature on storage flexibility across time scales
+\cite{Shikdar2026IJEPES,Shikdar2026Access} treats the hourly energy
+schedule and the fast reserve of a storage asset as separate products
+whose interaction is resolved by sizing or by forecast-driven rules
+rather than by a controller that sees both.
 
-This paper addresses that gap with a two-time-scale formulation in
-which an RL agent decides, for each area and each hour, both the V2G
-active-power set-point and the share of the plugged-in converter
-rating that is withheld as frequency-regulation reserve. The decision
-is evaluated on two physically specified layers. The slow layer solves
-an AC power flow on an IEEE 33-bus feeder \cite{BaranWu1989} in each
-area and updates an energy-consistent fleet model. The fast layer
-simulates a two-area LFC system with inertia, damping,
-governor-turbine dynamics, a tie line with a synchronizing coefficient,
-ACE-based automatic generation control (AGC), and a saturated V2G droop
-loop whose gain and limit follow from the reserve decision. The agent
+Three gaps follow from this survey, and the paper is built around
+them. First, no study in the above body of work decides the hourly
+V2G energy schedule and the hourly frequency-reserve share of a fleet
+jointly while evaluating both on physical models of their own time
+scale, so the voltage cost of holding reserve and the frequency cost
+of using the converters for voltage support have not been quantified
+against each other. Second, where reserve from EV fleets is modeled,
+its activation is not checked against the distribution network: a
+reserve that is feasible for the converters and the batteries can
+still push a weak feeder outside its voltage band or above a branch
+rating when it is deployed, and the published formulations do not
+limit the reserve by that test. Third, the terminal-energy and
+mobility requirements of the fleet are, in most RL formulations,
+soft penalties, and the resulting policies are evaluated on
+independent single days, which hides whether a fleet that is
+discharged every evening can be sustained over consecutive days.
+
+This paper addresses these gaps with a two-time-scale formulation in
+which an aggregator policy decides, for each area and each hour, both
+the V2G active-power set-point and the share of the plugged-in
+converter rating that it offers as frequency-regulation reserve. The
+decision passes through a dispatch layer that makes it feasible before
+it reaches the plant: an energy projection enforces a dynamically
+computed terminal-energy requirement as a hard constraint, and the
+reserve is limited separately in the upward and the downward direction
+by the energy headroom, by the feeder voltage band, and by the branch
+thermal rating under full activation. The feasible decision is then
+evaluated on two physically specified layers. The slow layer solves an
+AC power flow on an IEEE 33-bus feeder \cite{BaranWu1989} in each area
+and updates an energy-consistent fleet model. The fast layer simulates
+a two-area LFC system with inertia, damping, governor-turbine dynamics,
+a tie line with a synchronizing coefficient, ACE-based automatic
+generation control (AGC), and an asymmetrically saturated V2G droop
+loop whose gain and limits follow from the reserve decision. The policy
 is trained with proximal policy optimization (PPO) \cite{Schulman2017}
-and evaluated against independently simulated benchmark controllers.
+and compared with benchmarks that range from uncontrolled charging to a
+joint surrogate-assisted model predictive controller that optimizes
+the same two decisions with the same objective, so that the benefit of
+joint coordination can be separated from the benefit of learning.
 
 The contributions are as follows.
 \begin{itemize}
 \item A two-time-scale V2G environment that couples branch-resolved AC
 power flow on two IEEE 33-bus feeders with a dynamic two-area LFC model
-in physical units. Fleet size, charger rating, battery capacity,
-charging and discharging efficiencies, plug-in availability, driving
-energy, and tie-line dynamics are specified explicitly. The power-flow
-solver and the LFC model are verified against pandapower
-\cite{Thurner2018} and against closed-form steady-state values.
+in physical units, with an energy balance in which the scheduled
+power, the driving energy and the energy exchanged by the droop loop
+enter with their efficiencies and close to numerical precision. Fleet
+size, charger rating, battery capacity, efficiencies, plug-in
+availability, driving energy and tie-line dynamics are specified
+explicitly, and the power-flow solver and the LFC model are verified
+against pandapower \cite{Thurner2018} and against closed-form
+steady-state values.
 
-\item A joint action formulation in which each area aggregator selects
-an hourly set-point and a reserve share. The reserve share sets the
-droop gain and saturation of the fleet in the LFC layer, which exposes
-the trade-off between voltage support and frequency reserve under
-state-of-charge (SoC), availability, and time-varying inertia
-constraints. The reward penalizes both undervoltage and overvoltage,
-frequency nadir, tie-line deviation, battery throughput, and terminal
-SoC deficit.
+\item A dispatch layer that turns the two decisions into a feasible
+schedule: a projection onto a dynamically computed terminal-energy
+requirement, which also covers the driving energy of later hours, and
+a network-aware asymmetric reserve whose upward and downward limits
+are obtained from the AC power flow of the feeder under full
+activation. The first replaces a soft terminal penalty by a
+constraint that holds on consecutive days without resetting the fleet
+energy; the second closes the coupling between the frequency reserve
+and the feeder that the first version of this work left open.
 
-\item A reproducible learning and evaluation protocol. PPO is trained
-with five independent seeds on randomized load, PV, fleet
-participation, and disturbance scenarios. The learned policies are
-evaluated on 30 held-out days and 20 out-of-distribution stress days
-against uncontrolled charging, a conventional rule-based volt-watt and
-droop controller, and a day-ahead optimization with perfect foresight.
-A reward ablation quantifies the effect of each penalty term. Code and
-data are released with the paper.
+\item A benchmark ladder that separates the sources of the learned
+policy's performance: uncontrolled charging, a rule-based volt-watt and
+droop controller, a day-ahead optimization of the set-points with a
+fixed reserve share, a joint day-ahead optimization of set-points and
+reserve shares with the complete objective, and the same joint
+optimizer run as a receding-horizon MPC. The last two use hourly
+surrogates of the power flow and of the LFC response and the same
+projections as the plant, so that the remaining difference to PPO is
+attributable to the policy and not to its constraints or objective.
+
+\item A validation of the aggregate fleet model against a
+vehicle-level plant with 300 heterogeneous vehicles per feeder, which
+quantifies the gap between the committed and the deliverable reserve
+and the vehicle-level mobility shortfall, together with a
+consecutive-day evaluation, a robustness study against forecast
+errors, unexpected departures, communication delay and LFC parameter
+variations, a reward ablation with converged policies and equal
+budgets, and a degradation account that includes the regulation
+throughput. Code, trained policies, result files and a verification
+script that recomputes every reported number are released.
 \end{itemize}
 
 The remainder of the paper is organized as follows.
@@ -112,6 +155,87 @@ Section~\ref{sec:control} formulates the control problem, the PPO
 training procedure, and the benchmark controllers.
 Section~\ref{sec:results} reports the results, and
 Section~\ref{sec:conclusions} concludes the paper.
+
+\begin{table}[!t]
+\caption{Nomenclature. Indices: $i\in\{1,2\}$ area, $t$ hour of the episode ($t=0$ at 12:00), $k$ feeder bus, $b$ branch, $\tau$ time inside the fast-layer window.}
+\label{tab:nomen}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{p{0.24\columnwidth}p{0.70\columnwidth}}
+\toprule
+\textbf{Symbol} & \textbf{Meaning (unit)}\\
+\midrule
+\multicolumn{2}{l}{\emph{Feeder}}\\
+$P_{k,t},Q_{k,t}$ & net active and reactive load at bus $k$ (MW, Mvar)\\
+$V_{k,t}$, $I_{b,t}$ & bus voltage magnitude (p.u.), branch current (kA)\\
+$\lambda_{i,t}$, $S_{i,t}$ & normalized load and PV profiles of area $i$ (--)\\
+$\underline{V},\overline{V}$; $\overline{I}_b$ & voltage band 0.95, 1.05 p.u.; branch rating (kA)\\
+\multicolumn{2}{l}{\emph{Fleet (per representative feeder)}}\\
+$E_{i,t}$, $E^{\mathrm{cap}}$ & stored energy, capacity (MWh); $\mathrm{SoC}=E/E^{\mathrm{cap}}$\\
+$E^{\min},E^{\max}$ & energy at SoC 0.20 and 0.90 (MWh)\\
+$E^{\mathrm{drv}}_{i,t}$ & driving energy withdrawn in hour $t$ (MWh)\\
+$E^{\mathrm{req}}_{i,t}$ & terminal-energy requirement at the end of hour $t$ (MWh)\\
+$E^{\mathrm{T}}_{i}$ & terminal target, the energy at the start of the day (MWh)\\
+$\chi_{i,t}$, $\kappa_i$ & plugged-in fraction, participation factor (--)\\
+$P^{\mathrm{rate}}_{i,t}$ & plugged-in converter rating (MW)\\
+$P^{\mathrm{set}}_{i,t}$ & fleet active-power set-point, $+$ discharge (MW)\\
+$\bar P^{\mathrm{dis}},\bar P^{\mathrm{ch}}$ & energy-feasible discharge and charge limits (MW)\\
+$\rho_{i,t}$ & requested reserve share of the rating (--)\\
+$R^{\uparrow}_{i,t},R^{\downarrow}_{i,t}$ & committed upward (discharge) and downward (charge) reserve (MW)\\
+$\Delta E^{\mathrm{reg}}_{i,t}$ & battery energy exchanged by the droop loop (MWh)\\
+$\eta_{\mathrm{ch}},\eta_{\mathrm{dis}}$ & charging and discharging efficiencies (--)\\
+$N_f$, $N_{\mathrm{EV}}$ & feeders per area, vehicles per feeder (--)\\
+\multicolumn{2}{l}{\emph{Two-area LFC (per unit on $P_r$)}}\\
+$\Delta f_i$, $\Delta P_{\mathrm{tie}}$ & frequency and tie-line power deviation\\
+$\Delta P_{m,i},\Delta P_{g,i},\Delta P_{c,i}$ & turbine, governor, AGC command deviation\\
+$\Delta P_{\mathrm{ev},i}$, $\Delta P_{L,i}$ & V2G droop power, load disturbance\\
+$H_{i,t}$, $D_i$, $R_i$, $B_i$ & inertia (s), damping, droop, bias\\
+$T_{g,i},T_{t,i},T_{\mathrm{ev}}$, $T_{12}$ & governor, turbine, V2G time constants (s); tie stiffness\\
+$K_I$, $K_{\mathrm{ev},i,t}$, $\tau_d$ & AGC gain, V2G droop gain, droop delay (s)\\
+\multicolumn{2}{l}{\emph{Control}}\\
+$\mathbf{o}_t$, $\mathbf{a}_t$, $r_t$, $c_t$ & observation, raw action, reward, hourly cost\\
+$p_{i,t}$ & normalized set-point request $a_{i,t}\in[-1,1]$\\
+$w_V,w_{\mathrm{ov}},w_f,w_{\mathrm{tie}}$ & cost weights (voltage, overvoltage, frequency, tie line)\\
+$w_{\mathrm{deg}},w_U,w_E$ & cost weights (throughput, unmet energy, terminal energy)\\
+$\delta$, $u$ & scenario disturbance scale, per-hour step factor\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[!t]
+\caption{Acronyms and terminology used throughout the paper.}
+\label{tab:acro}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{p{0.17\columnwidth}p{0.77\columnwidth}}
+\toprule
+ACE, AGC & area control error, automatic generation control\\
+BFS & backward/forward sweep power-flow solver\\
+DAO & day-ahead optimization of set-points, fixed reserve share\\
+EFC & equivalent full cycles of the fleet battery\\
+GAE, gSDE & generalized advantage estimation, generalized state-dependent exploration\\
+JDAO, JMPC & joint day-ahead optimization, joint model predictive control (set-points and reserve shares)\\
+LFC & load-frequency control\\
+OU & Ornstein--Uhlenbeck (fluctuation process)\\
+PEV, EV, V2G & plug-in electric vehicle, electric vehicle, vehicle-to-grid\\
+PPO, RB, UC & proximal policy optimization, rule-based control, uncontrolled charging\\
+RK4, RMS & fourth-order Runge--Kutta, root mean square\\
+RoCoF & rate of change of frequency\\
+SoC & state of charge\\
+UV, OV & undervoltage and overvoltage integrals (p.u.$\cdot$h), $\sum_k(\underline V-V_k)^+$ and $\sum_k(V_k-\overline V)^+$\\
+\midrule
+set-point & the hourly fleet active power $P^{\mathrm{set}}_{i,t}$ applied to the feeder (positive discharge)\\
+reserve & the committed droop capacity $R^{\uparrow}_{i,t}$ (upward, discharge) and $R^{\downarrow}_{i,t}$ (downward, charge); ``reserve share'' is the request $\rho_{i,t}$\\
+voltage-band violation & an area-hour with any bus outside 0.95 to 1.05 p.u.; the UV and OV integrals measure its depth\\
+frequency nadir & $\max_\tau|\Delta f_i(\tau)|$ of an area in the window; ``mean nadir'' is the daily mean of the larger of the two areas\\
+terminal energy deficit & $(E^{\mathrm{T}}_i-E_{i,24})^+$, reported in SoC percentage points summed over the areas\\
+unmet mobility energy & driving energy that the fleet cannot supply above $E^{\min}$\\
+daily performance cost & $C=\sum_t c_t$, the dimensionless weighted penalty of \eqref{eq:cost}, not a monetary cost\\
+\bottomrule
+\end{tabular}
+\end{table}
 
 % ============================================================
 \section{System Model}
@@ -169,19 +293,45 @@ buses (Fig.~\ref{fig:feeder}). Area~1 is a residential feeder with
 with 4.2~MW of PV concentrated at the feeder ends, which produces
 midday overvoltage when PV output is high.
 
-The power flow is solved by the direct backward/forward sweep of
-\cite{Teng2003}. With the bus-injection to branch-current matrix
-$\mathbf{B}$ and the branch impedance vector $\mathbf{z}$, the bus
-voltages are updated as
+The power flow is the full AC solution of the radial feeder. With the
+complex net load $S_{k,t}=P_{k,t}+\mathrm{j}Q_{k,t}$ at every bus
+$k=2,\dots,33$ and the substation held at $V_1=1.0\angle0^{\circ}$~p.u.,
+the bus current injections, the branch currents and the voltage drops
+obey
+\begin{align}
+I_{k,t}&=\left(\frac{S_{k,t}}{V_{k,t}}\right)^{*},\qquad
+I_{b,t}=\sum_{k\in\mathcal{D}(b)}I_{k,t},\label{eq:pfcur}\\
+V_{j,t}&=V_{i,t}-z_bI_{b,t}\quad\text{for every branch }b=(i\to j),
+\label{eq:pfdrop}
+\end{align}
+where $\mathcal{D}(b)$ is the set of buses downstream of branch $b$
+and $z_b=r_b+\mathrm{j}x_b$ its series impedance; shunt admittances
+are zero in the Baran--Wu data. Equations \eqref{eq:pfcur} and
+\eqref{eq:pfdrop} are the exact Kirchhoff relations of a radial
+network and are equivalent to the DistFlow branch equations of
+\cite{BaranWu1989}. They are solved by the direct backward/forward
+sweep of \cite{Teng2003}: with the bus-injection to branch-current
+matrix $\mathbf{B}$ (entry 1 if bus $k$ is downstream of branch $b$)
+and the branch impedance vector $\mathbf{z}$,
 \begin{equation}
-\mathbf{V}^{(m+1)} = V_0\mathbf{1}-\mathbf{B}^{T}\operatorname{diag}(\mathbf{z})\mathbf{B}\,
-\overline{\left(\mathbf{S}\oslash\mathbf{V}^{(m)}\right)},
+\mathbf{V}^{(m+1)}=V_1\mathbf{1}-\mathbf{B}^{T}\operatorname{diag}(\mathbf{z})\,
+\mathbf{B}\,\overline{\left(\mathbf{S}\oslash\mathbf{V}^{(m)}\right)},
 \label{eq:bfs}
 \end{equation}
-until the largest voltage update falls below $10^{-9}$~p.u., where
-$\mathbf{S}$ is the complex net load vector and $\oslash$ denotes
-element-wise division. The active-power loss is
-$\sum_{b}r_b|I_b|^{2}$ over all branches $b$.
+is iterated from a flat start until the largest voltage update falls
+below $10^{-9}$~p.u., where the overline denotes the complex conjugate
+and $\oslash$ the element-wise division. The branch currents follow
+from \eqref{eq:pfcur} at the converged voltages, the active-power loss
+is $\sum_{b}r_b|I_{b,t}|^{2}$, and the branch loading is
+$|I_{b,t}|/\overline{I}_b$. The Baran--Wu data carry no thermal
+ratings; a uniform rating $\overline{I}_b=500$~A (10.96~MVA at
+12.66~kV) is assumed for every branch. The value is an assumption of
+this study rather than a datum of the test system: the nominal
+substation current of the base case is 0.21~kA, so the rating binds
+only under heavy reverse flow or heavy charging, and a feeder with
+tighter ratings would reduce the network-aware reserve of
+Section~\ref{sec:netres} accordingly. The solver is validated against the Newton--Raphson
+solution of pandapower in Section~\ref{sec:verif}.
 
 \begin{figure*}[!t]
 \centering
@@ -260,27 +410,22 @@ average. The energy-feasible limits \eqref{eq:pdis} and
 optimistic for the deliverable power of an individual-vehicle fleet
 near the SoC limits; the discrepancy grows with the SoC dispersion
 and is largest at the end of the evening discharge, when the
-aggregate approaches $E^{\min}$. A vehicle-level dispatch that
-allocates the aggregate set-point to individual vehicles with their
-own SoC and departure times, and the resulting loss of deliverable
-power, are not modeled here and are listed among the limitations. The plugged-in rating is
+aggregate approaches $E^{\min}$. Section~\ref{sec:vehicle} replaces
+the aggregate battery by individual vehicles and measures this loss of
+deliverable power directly. The plugged-in rating is
 \begin{equation}
 P^{\mathrm{rate}}_{i,t}=\chi_{i,t}\,\kappa_i\,N_{\mathrm{EV}}\,P_{\mathrm{ch}},
 \label{eq:prate}
 \end{equation}
 where $\chi_{i,t}$ is the plugged-in fraction and $\kappa_i$ the
-participation factor of the scenario. With the driving energy
-$E^{\mathrm{drv}}_{i,t}$ deducted first, the energy-feasible limits
-for $\Delta t=1$~h are
-\begin{align}
-\bar P^{\mathrm{dis}}_{i,t}&=\min\!\left\{P^{\mathrm{rate}}_{i,t},\,
-\eta_{\mathrm{dis}}\frac{E_{i,t}-E^{\mathrm{drv}}_{i,t}-E^{\min}}{\Delta t}\right\}^{+},
-\label{eq:pdis}\\
-\bar P^{\mathrm{ch}}_{i,t}&=\min\!\left\{P^{\mathrm{rate}}_{i,t},\,
-\frac{E^{\max}-E_{i,t}+E^{\mathrm{drv}}_{i,t}}{\eta_{\mathrm{ch}}\Delta t}\right\}^{+},
-\label{eq:pch}
-\end{align}
-and the energy is updated as
+participation factor of the scenario. The participation factor is the
+share of the charger capacity that owners make available to the
+aggregator; it scales the converter rating of every plugged-in vehicle
+and leaves the energy store unchanged, so the same fleet energy is
+behind a smaller controllable power when participation is low. The
+vehicle-level plant of Section~\ref{sec:vehicle} applies $\kappa_i$ in
+the same way, to the rating of each vehicle. The energy of the fleet
+evolves as
 \begin{equation}
 E_{i,t+1}=E_{i,t}-\frac{P^{\mathrm{dis}}_{i,t}\Delta t}{\eta_{\mathrm{dis}}}
 +\eta_{\mathrm{ch}}P^{\mathrm{ch}}_{i,t}\Delta t-E^{\mathrm{drv}}_{i,t}
@@ -288,9 +433,66 @@ E_{i,t+1}=E_{i,t}-\frac{P^{\mathrm{dis}}_{i,t}\Delta t}{\eta_{\mathrm{dis}}}
 \label{eq:energy}
 \end{equation}
 with $P^{\mathrm{dis}}=\max(P^{\mathrm{set}},0)$ and
-$P^{\mathrm{ch}}=\max(-P^{\mathrm{set}},0)$. If driving alone would take
-the energy below $E^{\min}$, the shortfall is recorded as unmet
-mobility energy and penalized.
+$P^{\mathrm{ch}}=\max(-P^{\mathrm{set}},0)$. The four terms are the
+scheduled discharge and charge, the driving energy, and the energy
+exchanged by the frequency droop loop of
+Section~\ref{sec:lfcmodel}. The model is energy-consistent in the
+following sense: there is one energy state per fleet, every path into
+and out of it carries its efficiency, the regulation energy is
+integrated from the simulated droop power rather than assumed, and
+the balance \eqref{eq:energy} is checked in every evaluated hour to
+close to $10^{-9}$~MWh (Section~\ref{sec:verif}). Scheduled and
+regulation energy are written separately only because they are
+produced by different layers; they are charged to the same store and,
+from this version on, to the same degradation term.
+
+\emph{Terminal-energy requirement.} The fleet must return to its
+start-of-day energy $E^{\mathrm{T}}_i=E_{i,0}$ by the end of the
+episode. Rather than penalizing a deficit after the fact, the
+environment computes, before the day starts, the energy that must be
+held at the end of every hour so that the target is still reachable
+with the charging capacity of the remaining plugged-in hours after
+their driving energy. Starting from $E^{\mathrm{req}}_{i,24}=E^{\mathrm{T}}_i$,
+\begin{multline}
+E^{\mathrm{req}}_{i,t-1}=\min\!\Big\{E^{\max},\,
+\max\!\big\{E^{\min},\,E^{\mathrm{req}}_{i,t}+E^{\mathrm{drv}}_{i,t}\\
+-\eta_{\mathrm{ch}}P^{\mathrm{rate}}_{i,t}\Delta t\big\}\Big\},
+\quad t=24,\dots,1,
+\label{eq:ereq}
+\end{multline}
+which is a backward reachability recursion: whatever is not charged in
+hour $t$ must already be in the battery at its start. Because the
+driving energy of every later hour is inside the recursion, the
+requirement also protects the mobility energy of later departures.
+The requirement is computed on the forecast availability, as a real
+aggregator would compute it. With the driving energy
+$E^{\mathrm{drv}}_{i,t}$ deducted first and the hourly floor
+$\underline{E}_{i,t}=\max\{E^{\min},E^{\mathrm{req}}_{i,t}\}$, the
+energy-feasible limits for $\Delta t=1$~h are
+\begin{align}
+\bar P^{\mathrm{dis}}_{i,t}&=\min\!\left\{P^{\mathrm{rate}}_{i,t},\,
+\eta_{\mathrm{dis}}\frac{E_{i,t}-E^{\mathrm{drv}}_{i,t}-\underline{E}_{i,t}}{\Delta t}\right\}^{+},
+\label{eq:pdis}\\
+\bar P^{\mathrm{ch}}_{i,t}&=\min\!\left\{P^{\mathrm{rate}}_{i,t},\,
+\frac{E^{\max}-E_{i,t}+E^{\mathrm{drv}}_{i,t}}{\eta_{\mathrm{ch}}\Delta t}\right\}^{+},
+\label{eq:pch}\\
+\underline{P}^{\mathrm{ch}}_{i,t}&=\min\!\left\{P^{\mathrm{rate}}_{i,t},\,
+\frac{\underline{E}_{i,t}-E_{i,t}+E^{\mathrm{drv}}_{i,t}}{\eta_{\mathrm{ch}}\Delta t}\right\}^{+},
+\label{eq:pchreq}
+\end{align}
+where $\underline{P}^{\mathrm{ch}}$ is the charging power that is
+required when the energy has already fallen below the floor (after a
+large regulation withdrawal, for instance). The set-point of
+Section~\ref{sec:obsact} is projected onto
+$[-\bar P^{\mathrm{ch}},\bar P^{\mathrm{dis}}]$ and forced to at least
+$\underline{P}^{\mathrm{ch}}$ of charging. The terminal requirement is
+therefore a hard constraint on the schedule, enforced by projection,
+and it is met whenever the plugged-in charging capacity is
+physically sufficient; the soft terminal term of the cost is retained
+only to penalize the residual deficit that the regulation energy of
+the last hours can leave. If driving alone would take the energy below
+$E^{\min}$, the shortfall is recorded as unmet mobility energy and
+penalized.
 
 The last term of \eqref{eq:energy} is the battery energy exchanged by
 the frequency droop loop of Section~\ref{sec:lfcmodel}. The fast layer
@@ -345,22 +547,45 @@ T_{t,i}\,\dot{\Delta P_{m,i}}&=\Delta P_{g,i}-\Delta P_{m,i},\\
 \mathrm{ACE}_i&=B_i\Delta f_i+a_i\Delta P_{\mathrm{tie}},\quad
 \Delta P_{c,i}=-K_I\!\int\!\mathrm{ACE}_i\,dt,\label{eq:ace}\\
 T_{\mathrm{ev}}\,\dot{\Delta P_{\mathrm{ev},i}}&=
-\operatorname{sat}_{\pm r_{i,t}}\!\left(-K_{\mathrm{ev},i,t}\Delta f_i\right)-\Delta P_{\mathrm{ev},i},
+\operatorname{sat}_{[-r^{\downarrow}_{i,t},\,r^{\uparrow}_{i,t}]}\!\left(-K_{\mathrm{ev},i,t}\Delta f_i(\tau-\tau_d)\right)-\Delta P_{\mathrm{ev},i},
 \label{eq:evdroop}
 \end{align}
-where $a_1=1$, $a_2=-1$, $B_i=1/R_i+D_i$, and $r_{i,t}=N_fR_{i,t}/P_r$
-is the area V2G reserve in per unit. The droop gain is
-$K_{\mathrm{ev},i,t}=r_{i,t}f_0/\Delta f_{\mathrm{full}}$, so the full
-reserve is deployed at $\Delta f_{\mathrm{full}}=0.2$~Hz and the
-response saturates beyond that point. The first-order lag
-$T_{\mathrm{ev}}=0.15$~s represents aggregator communication and
-converter response. Aggregated EV fleets are commonly represented in
+where $a_1=1$, $a_2=-1$, $B_i=1/R_i+D_i$, and
+$r^{\uparrow}_{i,t}=N_fR^{\uparrow}_{i,t}/P_r$ and
+$r^{\downarrow}_{i,t}=N_fR^{\downarrow}_{i,t}/P_r$ are the committed
+upward and downward area reserves in per unit. The saturation is
+asymmetric because the two reserves are limited by different
+constraints (Section~\ref{sec:obsact}): a frequency drop can call at
+most the upward reserve, a frequency rise at most the downward
+reserve. The droop gain is
+$K_{\mathrm{ev},i,t}=\max(r^{\uparrow}_{i,t},r^{\downarrow}_{i,t})f_0/\Delta f_{\mathrm{full}}$,
+so the larger reserve is deployed at $\Delta f_{\mathrm{full}}=0.2$~Hz
+and the smaller one saturates earlier. The first-order lag
+$T_{\mathrm{ev}}=0.15$~s represents the converter response, and
+$\tau_d$ is a pure delay in the measurement and communication path of
+the droop signal; $\tau_d=0$ in training and in the main results, and
+delays of 0.5 and 1.0~s are applied in the robustness study of
+Section~\ref{sec:robust}. Aggregated EV fleets are commonly represented in
 LFC studies by a first-order transfer function with time constants
 between 0.1 and 1~s \cite{KoSung2018,Ziras2017}; the chosen value lies
 at the fast end of this range; the settling time of about 1~s
 measured for charger response to local frequency measurements and
 reported in \cite{Ziras2017} corresponds to roughly three to five such
 time constants.
+
+The LFC model is a deviation model around the operating point of the
+hour. The scheduled fleet power, the feeder losses and the feeder net
+load of the hour are part of that operating point, which the hourly
+dispatch of the area is assumed to balance; they therefore do not
+appear in \eqref{eq:swing}, whose inputs are the deviations from the
+hourly balance. The scheduled fleet power of an area is at most
+$N_fP^{\mathrm{rate}}=55.5$~MW, or 0.11~p.u.\ of the area base, and the
+hour-to-hour change of the aggregated feeder losses caused by the V2G
+schedule stays below \LossSwingMW~MW on the test days, or
+\LossSwingPu~p.u.; both are well inside the ramping range of the
+hourly dispatch and neither is a disturbance in the sense of
+$\Delta P_{L,i}$. The hourly step and fluctuation defined below are
+applied on top of this operating point.
 
 Inertia falls when PV displaces synchronous generation. The hourly
 inertia constant is
@@ -407,20 +632,21 @@ $H_1^0$, $H_2^0$; $\gamma_1$, $\gamma_2$ & 5.0, 4.0 s; 0.20, 0.35\\
 $D_i$; $R_i$ & 1.0 p.u.; 0.05 p.u.\\
 $T_{g,1}$, $T_{g,2}$; $T_{t,1}$, $T_{t,2}$ & 0.08, 0.10 s; 0.40, 0.45 s\\
 $T_{12}$; $K_I$ & 0.08 p.u./rad; 0.05\\
-$T_{\mathrm{ev}}$; $\Delta f_{\mathrm{full}}$ & 0.15 s; 0.2 Hz\\
+$T_{\mathrm{ev}}$; $\Delta f_{\mathrm{full}}$; $\tau_d$ & 0.15 s; 0.2 Hz; 0 (0.5, 1.0 in Sec.~\ref{sec:robust})\\
 Window; integration step & 60 s; 20 ms (RK4)\\
 Load step; OU base std. & 0.03$\delta u$; 0.006 p.u.\\
 \multicolumn{2}{l}{\emph{Control and reward}}\\
-Voltage band & 0.95 to 1.05 p.u.\\
+Voltage band; branch rating & 0.95 to 1.05 p.u.; 500 A\\
+Terminal target $E^{\mathrm{T}}_i$ & start-of-day energy\\
 $\rho_{\max}$ & 0.6\\
 $w_V$, $w_f$, $w_{\mathrm{tie}}$, $w_{\mathrm{deg}}$, $w_E$, $w_U$ & 50, 4, 0.5, 0.05, 1, 100\\
 \multicolumn{2}{l}{\emph{PPO}}\\
-Actor and critic & 18--128--128, tanh\\
+Actor and critic & 20--128--128, tanh\\
 Learning rate & $3\times10^{-4}$, linear decay to 0\\
 Rollout; minibatch; epochs & $4\times384$; 256; 10\\
 Initial $\log\sigma$; entropy coef. & $-0.5$; 0\\
 $\gamma$; GAE $\lambda$; clip $\epsilon$ & 0.995; 0.95; 0.2\\
-Training steps; seeds & 400\,000; 5\\
+Training steps; seeds & 400\,000; 5 (3 for variants)\\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -438,15 +664,25 @@ At the start of hour $t$ the agent observes
 \mathbf{o}_t=\Big[\sin\theta_t,\cos\theta_t,\lambda_{1,t},\lambda_{2,t},
 S_{1,t},S_{2,t},\chi_{1,t}\kappa_1,\chi_{2,t}\kappa_2,\\
 \widetilde{\mathrm{SoC}}_{1,t},\widetilde{\mathrm{SoC}}_{2,t},
-\tilde V^{0}_{\cdot,t},\frac{H_{1,t}}{H_1^0},\frac{H_{2,t}}{H_2^0},\delta,\tau_t\Big],
+\tilde V^{0}_{\cdot,t},\frac{H_{1,t}}{H_1^0},\frac{H_{2,t}}{H_2^0},\delta,\tau_t,
+\tilde m_{1,t},\tilde m_{2,t}\Big],
 \label{eq:obs}
 \end{multline}
 where $\theta_t$ encodes the hour of day, $\tilde V^{0}_{\cdot,t}$ are
 the normalized minimum and maximum feeder voltages of both areas
-forecast for zero fleet power (four entries), and $\tau_t$ is the
-remaining fraction of the horizon, for 18 entries in total. The load,
-PV, and availability entries are treated as hour-ahead forecasts; the
-disturbance realization of the hour is not observed.
+forecast for zero fleet power (four entries), $\tau_t$ is the
+remaining fraction of the horizon, and
+$\tilde m_{i,t}=(E_{i,t}-E^{\mathrm{req}}_{i,t})/(0.2E^{\mathrm{cap}})$
+is the normalized margin above the terminal requirement, for 20
+entries in total. The load, PV, and availability entries are
+hour-ahead forecasts; they are exact in training and in the main
+results and are perturbed in the robustness study. The disturbance
+realization of the hour is not observed. The scenario disturbance
+scale $\delta$ is observed by the main policy; it stands for the
+level of fast load variability that an aggregator can estimate from
+the recent frequency-deviation statistics of its control area, and a
+policy trained without it is reported in Section~\ref{sec:robust}
+so that the value of this input is known.
 
 The action $\mathbf{a}_t\in\mathbb{R}^4$ sampled from the Gaussian
 policy is clipped to $[-1,1]^4$ before it is applied. The first two
@@ -454,44 +690,40 @@ entries set the normalized set-points and the last two the reserve
 shares,
 \begin{align}
 \rho_{i,t}&=\rho_{\max}\frac{a_{i+2,t}+1}{2},\nonumber\\
-P^{\mathrm{set}}_{i,t}&=\Pi_{[-\bar P^{\mathrm{ch}}_{i,t},\,\bar P^{\mathrm{dis}}_{i,t}]}
-\left(a_{i,t}(1-\rho_{i,t})P^{\mathrm{rate}}_{i,t}\right),
+P^{\mathrm{set}}_{i,t}&=\min\Big\{-\underline{P}^{\mathrm{ch}}_{i,t},\,
+\Pi_{[-\bar P^{\mathrm{ch}}_{i,t},\,\bar P^{\mathrm{dis}}_{i,t}]}
+\left(a_{i,t}(1-\rho_{i,t})P^{\mathrm{rate}}_{i,t}\right)\Big\},
 \label{eq:decode}
 \end{align}
-where $\Pi$ denotes projection onto the interval. Two limiting
+where $\Pi$ denotes projection onto the interval, the limits are those
+of \eqref{eq:pdis} to \eqref{eq:pchreq} with the hourly floor
+$\underline{E}_{i,t}$, and the outer minimum forces the required
+charging when the energy is below the floor. Three limiting
 operations are recorded separately. A raw-action clipping is counted
 for every component of the Gaussian action that lies outside
 $[-1,1]$ before clipping; because the training library clips actions
 before they reach the environment, this count is obtained in
-evaluation from the unclipped mean of the policy. A projection event
-is counted when the projection $\Pi$ in \eqref{eq:decode} is active,
-that is, when a set-point within the action range is not physically
-feasible. The reserve that the fleet can deliver symmetrically around
-the set-point is
-\begin{equation}
-R_{i,t}=\min\left\{\rho_{i,t}P^{\mathrm{rate}}_{i,t},\;
-P^{\mathrm{rate}}_{i,t}-|P^{\mathrm{set}}_{i,t}|,\;
-R^{\uparrow}_{i,t},\;R^{\downarrow}_{i,t}\right\}^{+},
-\label{eq:reserve}
-\end{equation}
-where the first two terms are the requested share and the converter
-headroom, and $R^{\uparrow}$ and $R^{\downarrow}$ are the largest
-upward and downward activations that, sustained for the whole hour,
-keep the stored energy inside $[E^{\min},E^{\max}]$. With the energy
+evaluation from the unclipped mean of the policy. A physical
+projection is counted when the charger rating or the SoC limits alone
+would have changed the requested set-point, and a terminal projection
+when the terminal requirement changes it further.
+
+The reserve is committed separately in the two directions. The
+energy headroom is computed as in the first revision: with the energy
 after the schedule
 $E^{\mathrm{s}}_{i,t}=E_{i,t}-E^{\mathrm{drv}}_{i,t}
 -P^{\mathrm{dis}}_{i,t}\Delta t/\eta_{\mathrm{dis}}
 +\eta_{\mathrm{ch}}P^{\mathrm{ch}}_{i,t}\Delta t$,
-the room above the floor $A=E^{\mathrm{s}}_{i,t}-E^{\min}$, and the room
+the room above the floor $A=E^{\mathrm{s}}_{i,t}-\underline{E}_{i,t}$, and the room
 below the ceiling $B=E^{\max}-E^{\mathrm{s}}_{i,t}$,
 \begin{align}
-R^{\uparrow}_{i,t}&=
+R^{\uparrow E}_{i,t}&=
 \begin{cases}
 0, & A\le 0,\\
 A/(\eta_{\mathrm{ch}}\Delta t), & 0<A\le\eta_{\mathrm{ch}}P^{\mathrm{ch}}_{i,t}\Delta t,\\
 P^{\mathrm{ch}}_{i,t}+\eta_{\mathrm{dis}}\!\left(\dfrac{A}{\Delta t}-\eta_{\mathrm{ch}}P^{\mathrm{ch}}_{i,t}\right), & \text{otherwise},
 \end{cases}\label{eq:rup}\\
-R^{\downarrow}_{i,t}&=
+R^{\downarrow E}_{i,t}&=
 \begin{cases}
 0, & B\le 0,\\
 \eta_{\mathrm{dis}}B/\Delta t, & 0<B\le \dfrac{P^{\mathrm{dis}}_{i,t}\Delta t}{\eta_{\mathrm{dis}}},\\[4pt]
@@ -503,16 +735,52 @@ activation: reducing a scheduled charging power saves
 $\eta_{\mathrm{ch}}$ megawatt-hours of stored energy per megawatt-hour
 of activation, whereas activation beyond the charging power becomes a
 discharge that costs $1/\eta_{\mathrm{dis}}$. Equation~\eqref{eq:rdn}
-is the mirror image for a downward activation. When driving alone
-takes the fleet below $E^{\min}$ ($A\le0$), no upward reserve is
-credited, because the charging needed to cover the mobility shortfall
-cannot be given up. Equations \eqref{eq:decode} to \eqref{eq:rdn}
-guarantee that the set-point plus the droop power stays within the
-charger rating at every instant and that a full activation of
-$R_{i,t}$ in either direction, sustained for the whole hour, keeps the
-energy within its limits. Both properties are verified numerically in
-Section~\ref{sec:regenergy}; the second is a design guarantee that does
-not depend on the length of the simulated window.
+is the mirror image for a downward activation. Both are evaluated for
+a full activation sustained over the whole hour, which is a design
+guarantee that does not depend on the length of the simulated window.
+The converter headroom and the requested share cap both directions,
+\begin{equation}
+\hat R^{\updownarrow}_{i,t}=\min\left\{\rho_{i,t}P^{\mathrm{rate}}_{i,t},\;
+P^{\mathrm{rate}}_{i,t}-|P^{\mathrm{set}}_{i,t}|,\;R^{\updownarrow E}_{i,t}\right\}^{+}.
+\label{eq:reserve}
+\end{equation}
+
+\emph{Network-aware reserve.} A reserve that is feasible for the
+converters and the batteries can still be infeasible for the feeder:
+a downward activation adds charging on top of the schedule and lowers
+the voltages, an upward activation adds discharge and raises them,
+and both change the branch currents. The committed reserve is
+therefore the largest value in each direction whose full activation
+on top of the schedule keeps the feeder inside its limits,
+\begin{align}
+R^{\downarrow}_{i,t}&=\max\Big\{R\in[0,\hat R^{\downarrow}_{i,t}]:\;
+\min_k V_{k}\big(P^{\mathrm{set}}_{i,t}-R\big)\ge\underline{V},\nonumber\\
+&\qquad\qquad\max_b\tfrac{|I_b(P^{\mathrm{set}}_{i,t}-R)|}{\overline{I}_b}\le1\Big\},\label{eq:rdnnet}\\
+R^{\uparrow}_{i,t}&=\max\Big\{R\in[0,\hat R^{\uparrow}_{i,t}]:\;
+\max_k V_{k}\big(P^{\mathrm{set}}_{i,t}+R\big)\le\overline{V},\nonumber\\
+&\qquad\qquad\max_b\tfrac{|I_b(P^{\mathrm{set}}_{i,t}+R)|}{\overline{I}_b}\le1\Big\},\label{eq:rupnet}
+\end{align}
+where $V_k(P)$ and $I_b(P)$ denote the AC power-flow solution of the
+feeder with fleet power $P$ in hour $t$. On a radial feeder the
+minimum voltage decreases and the maximum voltage increases
+monotonically with the charging and the discharging power
+respectively, so each maximum is found by bisection on the power
+flow (seven evaluations per direction). If the constraint of a
+direction is already violated at the schedule itself, which happens
+for undervoltage in the evening hours of the residential feeder, no
+reserve is committed in that direction: a fleet whose feeder is
+already below the band does not offer to charge more. This rule is
+what couples the reserve decision to the distribution network. It
+makes the reserve asymmetric, and it gives the policy a reason to
+schedule the set-point so that the feeder keeps a voltage margin in
+the hours in which reserve is valuable. Equations \eqref{eq:decode} to
+\eqref{eq:rupnet} guarantee that the set-point plus the droop power
+stays within the charger rating at every instant, that a full
+activation sustained for the whole hour keeps the energy within its
+limits and above the terminal requirement, and that it keeps the
+feeder inside the voltage band and below the branch rating. All three
+properties are verified numerically for every evaluated hour
+(Section~\ref{sec:verif}).
 
 \subsection{Reward}
 \label{sec:reward}
@@ -523,9 +791,9 @@ c_t={}&w_V\sum_{i=1}^{2}\sum_{k=2}^{33}\Big[(0.95-V_{k,t}^{(i)})^{+}
 +w_{\mathrm{ov}}(V_{k,t}^{(i)}-1.05)^{+}\Big]\nonumber\\
 &+w_f\sum_{i=1}^{2}\frac{\max_\tau|\Delta f_i(\tau)|}{0.1~\mathrm{Hz}}
 +w_{\mathrm{tie}}\frac{\mathrm{RMS}(\Delta P_{\mathrm{tie}})}{10~\mathrm{MW}}\nonumber\\
-&+w_{\mathrm{deg}}\sum_{i=1}^{2}\frac{100|P^{\mathrm{set}}_{i,t}|\Delta t}{E^{\mathrm{cap}}}
-+w_U\sum_{i=1}^{2}\frac{E^{\mathrm{unmet}}_{i,t}}{E^{\mathrm{cap}}}\nonumber\\
-&+\mathbb{1}_{t=23}\,w_E\sum_{i=1}^{2}100\left(\mathrm{SoC}_{i,0}-\mathrm{SoC}_{i,24}\right)^{+}.
+&+w_{\mathrm{deg}}\sum_{i=1}^{2}\frac{100\left(|P^{\mathrm{set}}_{i,t}|\Delta t+E^{\mathrm{out}}_{i,t}+E^{\mathrm{in}}_{i,t}\right)}{E^{\mathrm{cap}}}\nonumber\\
+&+w_U\sum_{i=1}^{2}\frac{E^{\mathrm{unmet}}_{i,t}}{E^{\mathrm{cap}}}
++\mathbb{1}_{t=23}\,w_E\sum_{i=1}^{2}\frac{100\left(E^{\mathrm{T}}_{i}-E_{i,24}\right)^{+}}{E^{\mathrm{cap}}}.
 \label{eq:cost}
 \end{align}
 The voltage term penalizes both undervoltage and overvoltage with
@@ -534,9 +802,17 @@ normalized by 0.1~Hz, and the tie-line term uses the RMS deviation
 normalized by 10~MW. The throughput term is a linear proxy for battery
 wear expressed in percent of capacity per hour; energy throughput has
 been identified as the dominant driver of degradation for EV batteries
-providing V2G services \cite{Bishop2013}. The terminal term
-penalizes each percentage point of SoC deficit at the end of the day,
-so that the fleet returns to at least its initial energy. The weights
+providing V2G services \cite{Bishop2013}. It now counts the gross
+regulation energy of the hour ($E^{\mathrm{out}}+E^{\mathrm{in}}$ per
+feeder, from the decomposed treatment below) next to the scheduled
+throughput, so that reserve that is actually exercised is not free;
+a cycle-based degradation account that goes beyond this linear proxy
+is given in Section~\ref{sec:degradation}. The terminal term
+penalizes each percentage point of residual deficit against the
+terminal target at the end of the day; with the projection of
+\eqref{eq:decode} it is active only when the charging capacity is
+physically insufficient or when the regulation energy of the last
+hours leaves a small residual. The weights
 were chosen so that a typical uncontrolled day produces voltage and
 frequency costs of the same order of magnitude; Section~\ref{sec:ablation}
 reports the effect of removing individual terms.
@@ -573,11 +849,19 @@ scratch in the final version of the environment described above; no
 checkpoint from an earlier model version is used.
 
 The Gaussian policy of PPO is unbounded and the library clips sampled
-actions to the action box before they reach the environment. As a
-bounded-action alternative, a policy with a hyperbolic-tangent squashed
-output and generalized state-dependent exploration \cite{Raffin2022}
-is trained with the same budget as the ablation reference and compared
-in Section~\ref{sec:clip}.
+actions to the action box before they reach the environment. Three
+bounded-action or exploration variants are trained with the full
+budget and three seeds each and compared in Section~\ref{sec:clip}: a
+hyperbolic-tangent squashed output with generalized state-dependent
+exploration (gSDE) \cite{Raffin2022}, as in the first revision; a
+squashed output with ordinary independent Gaussian exploration,
+obtained by applying $\tanh$ to the clipped Gaussian action before the
+plant; and gSDE with the unsquashed clipped output. The last two
+separate the effect of the bounded parameterization from the effect
+of the exploration scheme. The reward ablations of
+Section~\ref{sec:ablation} use the full budget and five seeds, the
+weight-sensitivity variants the full budget and three seeds, and all
+of them satisfy the convergence criterion above.
 
 \subsection{Benchmark Controllers}
 \label{sec:bench}
@@ -604,24 +888,53 @@ held for frequency droop.
 PV, and availability, the 24 hourly set-points of each area are
 optimized by Powell's method with the AC power flow and the fleet
 energy model inside the objective, minimizing the voltage, throughput,
-unmet-energy, and terminal-SoC terms of \eqref{eq:cost}. The reserve
-share is fixed at $\rho=0.3$. The search starts from an open-loop
-volt-watt schedule with fixed night-time (and, in Area~2, PV-hour)
-charging and is limited to 20 Powell iterations; on the days checked,
-raising the limit to 80 iterations did not change the solution, but
-the method is local and the schedule is not guaranteed to be globally
-optimal. DAO serves as an informed benchmark for the voltage and
-energy part of the problem; it does not optimize the reserve
-allocation, and its objective omits the frequency terms of
-\eqref{eq:cost} because the fast layer is not available to a
-day-ahead schedule. The comparison with PPO is therefore between a
-controller that decides both the set-point and the reserve share and
-a benchmark that decides only the set-point under a fixed share. To
-make sure that this difference, rather than an unfortunate choice of
-the fixed share, does not drive the conclusions, the benchmark is
-re-optimized for every share $\rho\in\{0,0.1,\dots,0.6\}$ and compared
-with a per-day oracle choice of the share in
-Section~\ref{sec:daorho}.
+unmet-energy, and terminal-energy terms of \eqref{eq:cost}. The reserve
+share is fixed at $\rho=0.3$ and the frequency terms are not in its
+objective. DAO is retained from the first revision as the
+single-service benchmark: it shows what a schedule optimized for the
+feeder alone achieves when the reserve is a fixed by-product. Its
+plan is projected by the same dispatch layer as every other
+controller.
+
+\emph{Joint day-ahead optimization (JDAO) and joint MPC (JMPC):} these
+two benchmarks optimize the same decisions as the policy, the 24
+set-points and the 24 reserve shares of both areas, with the complete
+cost \eqref{eq:cost}, under the same projections
+\eqref{eq:decode} to \eqref{eq:rupnet}, with perfect foresight of load,
+PV and availability. The frequency cost of a decision depends on the
+disturbance of the hour, which no day-ahead method can know, so JDAO
+and JMPC minimize its expectation. Two hourly surrogates make the
+96-variable problem tractable. The voltage surrogate tabulates, for
+every area and hour, the voltage cost, the minimum and maximum
+voltage and the branch loading of the AC power flow on a grid of 41
+fleet powers between $-P^{\mathrm{rate}}$ and $+P^{\mathrm{rate}}$ and
+interpolates linearly between them; the reserve limits
+\eqref{eq:rdnnet} and \eqref{eq:rupnet} are evaluated on the same
+tables. The frequency surrogate tabulates the expected frequency cost
+and the gross regulation energy of each hour on a $9\times9$ grid of
+area reserves by simulating the LFC model with the hourly inertia,
+the mean step magnitude $0.75\times0.03\delta$~p.u.\ in either area
+and a fixed fluctuation sample, and uses the mirror symmetry of the
+linear model to serve both signs of the step (the upward reserves
+answer a load increase, the downward reserves a load decrease).
+Table~\ref{tab:surrogate} reports the accuracy of the surrogates
+against the plant. The plan is found by Powell's method from six
+starting points (rule-based schedules with $\rho\in\{0.1,0.3,0.5\}$
+and three random perturbations of the best of them) with 60
+iterations each; the best plan is kept. JDAO executes this plan open
+loop. JMPC re-optimizes the remaining horizon at every hour from the
+realized fleet energy, warm-started from the shifted previous plan
+with ten iterations, which is a receding-horizon controller with the
+same closed-loop information as the policy. JMPC needs about \JmpcPlanS~s for the day-ahead plan and
+\JmpcActMs~ms per hourly re-plan on one CPU core, against
+\PpoActMs~ms per decision for the policy. The two benchmarks bound the question of what joint
+optimization achieves with a model: JDAO isolates the value of
+deciding both services together, JMPC adds the value of closed-loop
+re-planning, and whatever separates PPO from JMPC is the contribution
+of the learned policy itself (or of the surrogate error, which
+Table~\ref{tab:surrogate} shows to be small).
+
+\input{table_surrogate.tex}
 
 \subsection{Evaluation Protocol and Metrics}
 \label{sec:protocol}
@@ -629,19 +942,35 @@ Section~\ref{sec:daorho}.
 The test set contains 30 days drawn from the training distribution with
 an independent random stream, and the stress set contains 20
 out-of-distribution days as defined above. For each controller and day
-the following daily metrics are computed: hours with any bus outside
-0.95 to 1.05~p.u. (summed over the two areas); integrated undervoltage
-and overvoltage in p.u.$\cdot$h summed over all buses; the daily
-minimum and maximum voltages; the mean over hours of the larger area
-frequency nadir; the worst nadir; the RMS frequency deviation; the
+the following daily metrics are computed: voltage-band violations
+(area-hours with any bus outside 0.95 to 1.05~p.u.); the UV and OV
+integrals in p.u.$\cdot$h summed over all buses; the daily
+minimum and maximum voltages and the largest branch loading; the mean nadir; the
+worst nadir; the RMS frequency deviation; the
 maximum rate of change of frequency (RoCoF) over a 500-ms window; the
-RMS tie-line deviation; the area-level fleet throughput; the SoC
-deficit at the end of the day; unmet mobility energy; the battery-side
+RMS tie-line deviation; the area-level scheduled and regulation
+throughput; the committed upward and downward reserve; the terminal energy deficit; unmet
+mobility energy; the battery-side
 regulation energy \eqref{eq:regenergy} under each treatment, including
 the exact 3600-s simulation; the numbers of raw-action clippings per
-action dimension and of projection events; the largest excess of the
-scheduled plus droop power over the charger and energy limits; the
-smallest sustained-activation energy margin; any SoC-limit violation;
-and the feeder energy loss. PPO results are pooled over the five seeds and the
-days, and seed-to-seed variability is reported separately as the
-standard deviation of the per-seed means.
+action dimension and of physical and terminal projection events; the
+largest excess of the scheduled plus droop power over the charger and
+energy limits; the smallest sustained-activation energy margin; the
+largest shortfall against the terminal requirement; any SoC-limit
+violation; and the feeder energy loss. PPO results are pooled over the
+five seeds and the days, and seed-to-seed variability is reported
+separately as the standard deviation of the per-seed means. Paired
+comparisons between controllers use the Wilcoxon signed-rank test on
+the seed-averaged daily costs, with the number of days won and the
+paired bootstrap 95\% confidence interval of the mean difference as
+effect-size measures.
+
+Beyond the single-day evaluation, every controller is also run (i) on
+the 30 test days consecutively with the fleet energy carried over and
+a fixed terminal target (Section~\ref{sec:chained}); (ii) in closed
+loop on a vehicle-level plant with 300 heterogeneous vehicles per
+feeder (Section~\ref{sec:vehicle}); and (iii) under evaluation-time
+perturbations of the forecasts, the fleet, and the LFC parameters
+(Section~\ref{sec:robust}). The degradation account of
+Section~\ref{sec:degradation} is a post-processing of the hourly
+records.

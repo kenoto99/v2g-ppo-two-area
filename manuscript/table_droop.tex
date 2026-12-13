@@ -1,0 +1,20 @@
+\begin{table}[!t]
+\caption{Largest EV droop gain $K$ (MW/Hz per area) for which the delayed droop loop settles after a 2\% load step in Area~1 (nominal LFC parameters, 25~MW committed reserve per area, 240~s window; scan step 5~MW/Hz). The gain cap of the robustness study, $K_{\max}=25/\tau_d$~MW/Hz, lies below the boundary at every delay tested.}
+\label{tab:droop}
+\centering
+\scriptsize
+\begin{tabular}{ccc}
+\toprule
+\textbf{Delay $\tau_d$ (s)} & \textbf{Boundary $K$ (MW/Hz)} & {\bfseries $K\tau_d$ (MW\,s/Hz)}\\
+\midrule
+0.00 & $>$300 & -- \\
+0.10 & $>$300 & $>$30 \\
+0.20 & $>$300 & $>$60 \\
+0.30 & 160 & 48 \\
+0.50 & 70 & 35 \\
+0.75 & 50 & 38 \\
+1.00 & 55 & 55 \\
+1.50 & 120 & 180 \\
+\bottomrule
+\end{tabular}
+\end{table}

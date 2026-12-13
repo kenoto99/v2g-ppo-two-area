@@ -1,0 +1,19 @@
+\begin{table*}[!t]
+\caption{Bounded-action and exploration variants on the test days (400\,000 steps, three seeds each; evaluation with the nominal cost).}
+\label{tab:variants}
+\centering
+\scriptsize
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{p{4.6cm}cccccccc}
+\toprule
+\textbf{Variant (seeds)} & \textbf{Cost} & \textbf{UV} & \textbf{OV} & \textbf{Nadir} & \textbf{Up. res.} & \textbf{Thr.} & \textbf{Term.} & \textbf{Cost change}\\
+ & & \textbf{(p.u.$\cdot$h)} & \textbf{(p.u.$\cdot$h)} & \textbf{(mHz)} & \textbf{(MW)} & \textbf{(MWh)} & \textbf{def. (\%)} & \textbf{vs. ref. [95\% CI]}\\
+\midrule
+Full reward, clipped Gaussian (reference) (5) & 143.6 $\pm$ 0.7 & 1.10 $\pm$ 0.01 & 0.006 $\pm$ 0.002 & 48.8 $\pm$ 0.1 & 23.5 $\pm$ 0.3 & 443 $\pm$ 5 & 0.00 $\pm$ 0.00 & -- \\
+Squashed output + gSDE (3) & 160.4 $\pm$ 2.0 & 1.43 $\pm$ 0.05 & 0.009 $\pm$ 0.001 & 48.7 $\pm$ 0.1 & 24.5 $\pm$ 0.3 & 501 $\pm$ 4 & 0.00 $\pm$ 0.00 & 16.7 [15.6, 18.7] \\
+Squashed output, Gaussian exploration (3) & 149.2 $\pm$ 1.4 & 1.19 $\pm$ 0.02 & 0.005 $\pm$ 0.002 & 49.3 $\pm$ 0.1 & 21.7 $\pm$ 0.2 & 455 $\pm$ 8 & 0.00 $\pm$ 0.00 & 5.5 [4.9, 6.6] \\
+Clipped output + gSDE (3) & 173.6 $\pm$ 3.4 & 1.70 $\pm$ 0.06 & 0.009 $\pm$ 0.000 & 48.5 $\pm$ 0.1 & 25.1 $\pm$ 0.2 & 523 $\pm$ 11 & 0.00 $\pm$ 0.00 & 30.0 [26.8, 31.9] \\
+$\delta$ not observed (3) & 144.3 $\pm$ 0.6 & 1.10 $\pm$ 0.01 & 0.005 $\pm$ 0.001 & 49.0 $\pm$ 0.1 & 23.2 $\pm$ 0.3 & 450 $\pm$ 5 & 0.00 $\pm$ 0.00 & 0.6 [0.1, 0.9] \\
+\bottomrule
+\end{tabular}
+\end{table*}

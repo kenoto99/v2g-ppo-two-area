@@ -1,0 +1,15 @@
+\begin{table}[!t]
+\caption{Accuracy of the JDAO/JMPC surrogates: cost of the day-ahead plan predicted by the surrogate model against the cost realized when the same plan is executed open loop on the plant (JDAO). The frequency part of the prediction is an expectation over the disturbance, the realized value uses the actual disturbances.}
+\label{tab:surrogate}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lcccccc}
+\toprule
+\textbf{Set} & \textbf{Predicted} & \textbf{Realized} & \textbf{Bias} & \textbf{MAE} & \textbf{MAE (\%)} & \textbf{Corr.}\\
+\midrule
+test days (30) & 140.0 & 139.7 & 0.3 & 2.8 & 2.0 & 0.993 \\
+stress days (20) & 305.4 & 307.8 & -2.4 & 3.7 & 1.2 & 0.986 \\
+\bottomrule
+\end{tabular}
+\end{table}

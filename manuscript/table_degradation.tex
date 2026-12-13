@@ -1,0 +1,23 @@
+\begin{table*}[!t]
+\caption{Battery degradation account on the test days (per representative feeder fleet, mean over days and areas). Equivalent full cycles count the battery-side throughput of the set-points and of the gross regulation energy. The fade increment is the semi-empirical cycle-counting model of \cite{Xu2018} applied to the hourly SoC trajectory (rainflow) with the regulation energy of each hour represented as 60 shallow cycles, at 25~$^\circ$C; it is reported in millionths of a percent of capacity per day and relative to the calendar ageing of a fleet that is not cycled at all. PPO values are the mean $\pm$ standard deviation over five seeds.}
+\label{tab:degradation}
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lcccccc}
+\toprule
+\textbf{Quantity} & \textbf{UC} & \textbf{RB} & \textbf{DAO} & \textbf{JDAO} & \textbf{JMPC} & \textbf{PPO}\\
+\midrule
+Equivalent full cycles per day, scheduled & 0.502 & 0.429 & 0.414 & 0.450 & 0.449 & 0.476 $\pm$ 0.006 \\
+Equivalent full cycles per day, regulation & 0.000 & 0.005 & 0.005 & 0.008 & 0.008 & 0.008 $\pm$ 0.000 \\
+Equivalent full cycles per day, total & 0.502 & 0.434 & 0.418 & 0.457 & 0.457 & 0.484 $\pm$ 0.006 \\
+Largest daily SoC swing & 0.296 & 0.243 & 0.203 & 0.216 & 0.217 & 0.216 $\pm$ 0.008 \\
+Mean SoC & 0.848 & 0.509 & 0.502 & 0.504 & 0.505 & 0.527 $\pm$ 0.003 \\
+Fade increment per day, total ($10^{-6}$\,\%) & 44645 & 44871 & 42943 & 45352 & 45459 & 45904 $\pm$ 244 \\
+\quad calendar part & 40508 & 28533 & 28300 & 28358 & 28384 & 29016 $\pm$ 99 \\
+\quad scheduled-cycle part & 4137 & 5482 & 4452 & 4724 & 4733 & 5086 $\pm$ 103 \\
+\quad regulation-cycle part & 0 & 10856 & 10190 & 12271 & 12342 & 11803 $\pm$ 204 \\
+Fade relative to calendar ageing alone & 1.10 & 1.57 & 1.52 & 1.60 & 1.60 & 1.58 $\pm$ 0.00 \\
+\bottomrule
+\end{tabular}
+\end{table*}

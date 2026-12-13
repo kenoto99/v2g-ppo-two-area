@@ -4,3 +4,9 @@ __pycache__/
 *.log
 *.out
 manuscript/diff/
+# first-revision (v3) results are kept locally for the comparison macros; the full set is in release v3.0.1
+results_v3_archive/*
+!results_v3_archive/eval/
+results_v3_archive/eval/*
+!results_v3_archive/eval/chained_days.json
+manuscript/_t.tex

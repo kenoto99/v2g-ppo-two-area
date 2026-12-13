@@ -4,11 +4,14 @@
     "steps": 400000,
     "tag": "main",
     "cfg": "{}",
-    "squash": false
+    "squash": false,
+    "squash_only": false,
+    "gsde_only": false,
+    "n_envs": 4
   },
   "cfg": {},
-  "env_version": "v3",
-  "wall_s": 2184.0939180850983,
+  "env_version": "v4",
+  "wall_s": 1197.2374663352966,
   "hyper": {
     "lr": "3e-4 linear decay to 0",
     "n_steps": 384,

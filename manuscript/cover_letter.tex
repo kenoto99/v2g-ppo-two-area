@@ -9,25 +9,55 @@
 \begin{document}
 
 \noindent
-Department of Electrical Engineering, Faculty of Engineering\\
-Rajamangala University of Technology Thanyaburi\\
-Pathum Thani 12110, Thailand\\[6pt]
+Department of Electronics and Automation Engineering\\
+Faculty of Agricultural and Industrial Technology\\
+Phetchabun Rajabhat University, Phetchabun 67000, Thailand\\[6pt]
 \today
 
 \vspace{8pt}
 \noindent
-Editor-in-Chief\\
+Dr.\ Wei Xu, Associate Editor\\
 \emph{IEEE Access}
 
 \vspace{8pt}
 \noindent
-\textbf{Subject: Submission of the manuscript ``Two-Time-Scale Coordination of Vehicle-to-Grid Voltage Support and Frequency Reserve in a Two-Area System Using Proximal Policy Optimization''}
+\textbf{Subject: Resubmission of manuscript Access-2026-56544, ``Two-Time-Scale Coordination of Vehicle-to-Grid Voltage Support and Frequency Reserve in a Two-Area System Using Proximal Policy Optimization''}
 
 \vspace{6pt}
-Dear Editor,
+Dear Dr.\ Xu,
 
-We are pleased to submit the above manuscript, an original research
-article, for consideration in \emph{IEEE Access}.
+Thank you for the decision letter of 6 December 2026 and for the two
+reviews, which we found exact and useful. We resubmit the manuscript
+with the changes the reviewers asked for. The enclosed response
+document addresses every comment in the required form (concern,
+response, action), the highlighted PDF marks every change against the
+submitted version (additions in blue, deletions in red strikethrough,
+generated with latexdiff so that no edit is left out), and the clean copy is uploaded as the main
+manuscript. The author list is unchanged.
+
+The reviews converged on five points, and we changed the study rather
+than the wording on each of them. The two decisions of the controller
+now pass through a dispatch layer that enforces a dynamically computed
+terminal-energy requirement as a hard constraint and limits the
+upward and downward reserve by the feeder voltage band and branch
+rating under full activation, which closes the coupling between the
+frequency reserve and the distribution network that Reviewer~1 and
+Reviewer~2 both identified. Two model-based benchmarks that optimize
+the same decisions with the same objective and constraints, a joint
+day-ahead optimization and a joint MPC, were added, and the paper now
+separates the value of joint coordination from the value of learning
+instead of attributing the gain to reinforcement learning; the
+learned policy is in fact \LadderLearnPct\% above the joint MPC in
+nominal conditions, and we say so. The aggregate fleet model is
+validated against a vehicle-level plant with 300 heterogeneous
+vehicles per feeder, the consecutive-day evaluation is repeated with
+the hard requirement, a robustness study covers forecast errors,
+unexpected departures, droop delay and parameter variations, all
+reward ablations and bounded-action variants were retrained at the
+full budget with confidence intervals, and a cycle-based degradation
+account that includes the regulation throughput was added. Every
+policy in the paper was retrained from scratch in the revised model;
+no number from the submitted version is retained.
 
 \textbf{What the paper does.} An aggregated fleet of vehicle-to-grid
 electric vehicles can support distribution voltages and provide
@@ -70,33 +100,31 @@ the manuscript is recomputed from the raw result files by an
 independent verification script (84 checks); and the code, trained
 policies, result files, checksums, and exact package versions are
 released at \url{https://github.com/kenoto99/v2g-ppo-two-area}
-(archived on Zenodo, DOI 10.5281/zenodo.23851585).
+(release v4.0, archived on Zenodo).
 
 \textbf{Declarations.} The manuscript is original, has not been
 published in whole or in part, and is not under consideration by any
 other journal or conference. All authors have read and approved the
-submitted version, agree to its submission to \emph{IEEE Access}, and
-meet the IEEE authorship criteria. The authors declare no conflict of
-interest. No human or animal subjects were involved. The work was
+resubmitted version and meet the IEEE authorship criteria. The authors
+declare no conflict of interest. No human or animal subjects were involved. The work was
 supported in part by Rajamangala University of Technology Thanyaburi.
 
-We would be grateful if the manuscript could be handled by an Associate
-Editor in the area of power and energy systems or smart grids. Thank you
-for considering our submission.
+We hope that the revised manuscript answers the reviewers' concerns and
+thank you for considering it again.
 
 \vspace{10pt}
 Sincerely,
 
 \vspace{18pt}
 \noindent
-Krischonme Bhumkittipich (Senior Member, IEEE)\\
-Corresponding author, on behalf of all authors\\
-Professor, Department of Electrical Engineering, Faculty of Engineering\\
-Rajamangala University of Technology Thanyaburi, Pathum Thani 12110, Thailand\\
-E-mail: krischonme.b@en.rmutt.ac.th
+Kritphon Phanrattanachai (Member, IEEE)\\
+Submitting author, on behalf of all authors (corresponding author: Prof.\ Krischonme Bhumkittipich, krischonme.b@en.rmutt.ac.th)\\
+Department of Electronics and Automation Engineering, Faculty of Agricultural and Industrial Technology\\
+Phetchabun Rajabhat University, Phetchabun 67000, Thailand\\
+E-mail: kritphon.ai@pcru.ac.th
 
 \vspace{8pt}
 \noindent\small
-Co-authors: Sontaya Manmai, Prakasit Prabpal, Yuttana Kongjeen, Kulsomsup Yenchamchalit, Somchat Sonasang, and Kritphon Phanrattanachai.
+Co-authors: Sontaya Manmai, Prakasit Prabpal, Yuttana Kongjeen, Kulsomsup Yenchamchalit, Somchat Sonasang, and Krischonme Bhumkittipich.
 
 \end{document}

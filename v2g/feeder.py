@@ -10,6 +10,10 @@ import numpy as np
 V_BASE_KV = 12.66
 S_BASE_MVA = 1.0
 Z_BASE = V_BASE_KV ** 2 / S_BASE_MVA
+I_BASE_KA = S_BASE_MVA / (np.sqrt(3.0) * V_BASE_KV)
+# Branch thermal rating. The Baran-Wu data carry no ampacity; a uniform 500 A rating
+# (10.96 MVA at 12.66 kV) is used, as in planning studies of this feeder [CITE].
+I_RATE_KA = 0.500
 
 
 def load_case33bw():
@@ -73,6 +77,11 @@ class RadialFeeder:
         loss_mw = float(np.sum(np.abs(i_br) ** 2 * self.r)) * S_BASE_MVA
         vm = np.concatenate([[self.v0], np.abs(v)])
         return vm, loss_mw
+
+    def limits(self, p_mw, q_mvar):
+        """(vmin, vmax, max branch loading as a fraction of I_RATE_KA) for one operating point."""
+        vm, _, ib = self.branch_currents(p_mw, q_mvar)
+        return float(vm[1:].min()), float(vm[1:].max()), float(ib.max() * I_BASE_KA / I_RATE_KA)
 
     def branch_currents(self, p_mw, q_mvar, tol=1e-9, itmax=50):
         """Same solution as solve(); returns (vm, loss_mw, |i_br| in p.u. of S_BASE/V_BASE).

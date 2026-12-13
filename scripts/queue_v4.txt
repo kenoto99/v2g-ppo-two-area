@@ -1,0 +1,6 @@
+# main policies (5 seeds, 400k)
+main 0 400000
+main 1 400000
+main 2 400000
+main 3 400000
+main 4 400000

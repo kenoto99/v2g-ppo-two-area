@@ -14,15 +14,22 @@ Install with
 pip install -r requirements.txt
 ```
 
-The simulation model version is `ENV_VERSION = "v3"` in `v2g/env.py`; every trained policy
-records it in `results/ppo_*/meta.json`.
+The simulation model version is `ENV_VERSION = "v4"` in `v2g/env.py` (projected terminal-energy requirement,
+network-aware asymmetric reserve, regulation throughput in the degradation term); every trained policy
+records it in `results/ppo_*/meta.json`. The results of the first revision (model v3) are kept in
+`results_v3_archive/` for comparison only and are not used by any table of the current manuscript except
+the two legacy consecutive-day values quoted in Section IV-F.
 
 ## Random seeds
 
 | Stream | Seed |
 |---|---|
 | PPO training seeds (main) | 0, 1, 2, 3, 4 |
-| Ablation / sensitivity / squashed-policy seeds | 0, 1, 2 (sensitivity: 0, 1) |
+| Reward-ablation seeds | 0, 1, 2, 3, 4 |
+| Weight-sensitivity, bounded-action and delta-free seeds | 0, 1, 2 |
+| Vehicle fleets | `default_rng([scenario_seed, 4242, fleet_seed])`, fleet seeds 0, 1, 2 |
+| Forecast / departure perturbations | `default_rng([scenario_seed, 97, 0])` |
+| JMPC surrogate fluctuation sample / restarts | 12345 / `default_rng([scenario_seed, 0])` |
 | Training-day generator | `default_rng(1000 * seed + env_index)`, 4 parallel environments |
 | Validation days (10, model selection) | `default_rng(10000)` |
 | Test days (30) | `default_rng(2026)` |
@@ -35,29 +42,36 @@ records it in `results/ppo_*/meta.json`.
 ```bash
 python scripts/validate_models.py                 # power flow vs pandapower, LFC closed-form checks
 python -m pytest -q tests/                        # physics and bookkeeping tests (or: python tests/test_physics.py)
-bash scripts/run_queue_v3.sh                      # all training runs (about 4 h on 2 CPU cores)
-python scripts/evaluate_all.py UC RB DAO PPO ABL  # test / stress / validation evaluation of every controller
-python scripts/raw_clip_breakdown.py              # per-dimension raw-action saturation of the final policies
-python scripts/evaluate_modes.py decomposed none window hour fullhour   # regulation-energy treatments
-python scripts/dao_rho_sweep.py                   # DAO baseline re-optimised for reserve shares 0.0 to 0.6 (about 45 min)
-python scripts/activation_powerflow.py            # feeder power flow under full and realised reserve activation
+bash scripts/run_queue_v4.sh scripts/queue_v4.txt      # five main policies (about 25 min each on one core)
+bash scripts/run_queue_v4.sh scripts/queue_v4_abl.txt  # 39 ablation / sensitivity / variant policies
+python scripts/evaluate_all.py UC RB DAO JDAO JMPC PPO ABL   # test / stress / validation evaluation of every controller
+python scripts/timing.py                          # online computation time of the controllers
 python scripts/chained_days.py                    # the 30 test days run consecutively with carried-over fleet energy
+python scripts/degradation_report.py              # equivalent full cycles and cycle-counting fade estimate
+python scripts/vehicle_level.py                   # closed-loop validation on the vehicle-level plant
+python scripts/robustness.py                      # forecast errors, departures, delay, parameter variations
+python scripts/raw_clip_breakdown.py              # per-dimension raw-action saturation of the final policies
 python scripts/fig_system.py                      # feeder and profile figures
 python scripts/make_results.py                    # every table, figure and number macro
-python scripts/verify_all.py ../manuscript        # independent recomputation and PASS/FAIL report
-python scripts/make_checksums.py ../manuscript    # SHA-256 of all final outputs
+python scripts/verify_all.py manuscript           # independent recomputation and PASS/FAIL report
+python scripts/make_checksums.py manuscript       # SHA-256 of all final outputs
 ```
 
-The manuscript is built with `../manuscript/build.sh` (copies tables, macros and figures from
-this repository, then runs pdflatex twice). The verification report is `results/verification_report.md`
+The manuscript is built with `manuscript/build.sh` (copies tables, macros and figures from
+`results/tex` and `figures/`, then runs pdflatex twice); `manuscript/build_diff.sh manuscript_submitted`
+produces the tracked-changes PDF against the submitted version. The verification report is `results/verification_report.md`
 and the checksums are `results/CHECKSUMS.sha256`.
 
 ## Individual training run
 
 ```bash
 python scripts/train_ppo.py --seed 0 --steps 400000 --tag main
-python scripts/train_ppo.py --seed 0 --steps 200000 --tag noF --cfg '{"w_f":0.0,"w_tie":0.0}'
-python scripts/train_ppo.py --seed 0 --steps 200000 --tag squash --squash
+python scripts/train_ppo.py --seed 0 --steps 400000 --tag noF --cfg '{"w_f":0,"w_tie":0}'
+python scripts/train_ppo.py --seed 0 --steps 400000 --tag squash --squash          # tanh output + gSDE
+python scripts/train_ppo.py --seed 0 --steps 400000 --tag squashonly --squash-only # tanh output, Gaussian exploration
+python scripts/train_ppo.py --seed 0 --steps 400000 --tag gsdeonly --gsde-only     # clipped output + gSDE
+python scripts/train_ppo.py --seed 0 --steps 400000 --tag nodelta --cfg '{"obs_dist_scale":false}'
+
 ```
 
 Training is deterministic for a given seed on the same CPU and library versions
