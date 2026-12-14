@@ -159,8 +159,8 @@ for S, split in [("T", "test"), ("S", "stress")]:
         best = (max if k == "vmin_day" else min)(CTRL, key=lambda c: vals(split, c, k).mean() * (1 if k != "vmin_day" else 1))
         cmp(f"{S}Best{nm}", best)
 cT = {c: vals("test", c, "COST").mean() for c in CTRL}
-cmp("LadderJoint", f(cT["DAO"] - cT["JDAO"], 1)); cmp("LadderLoop", f(cT["JDAO"] - cT["JMPC"], 1)); cmp("LadderLearn", f(cT["JMPC"] - cT["PPO"], 1))
-cmp("LadderJointPct", f(100 * (1 - cT["JDAO"] / cT["DAO"]), 1)); cmp("LadderLoopPct", f(100 * (1 - cT["JMPC"] / cT["JDAO"]), 1)); cmp("LadderLearnPct", f(100 * (1 - cT["PPO"] / cT["JMPC"]), 1))
+cmp("LadderJoint", f(cT["DAO"] - cT["JDAO"], 1)); cmp("LadderLoop", f(cT["JDAO"] - cT["JMPC"], 1)); cmp("LadderLearn", f(cT["PPO"] - cT["JMPC"], 1))
+cmp("LadderJointPct", f(100 * (1 - cT["JDAO"] / cT["DAO"]), 1)); cmp("LadderLoopPct", f(100 * (1 - cT["JMPC"] / cT["JDAO"]), 1)); cmp("LadderLearnPct", f(100 * (cT["PPO"] / cT["JMPC"] - 1), 1))
 cmp("NSeed", str(len(ppo))); cmp("NTest", str(len(base["UC"]["test"]))); cmp("NStress", str(len(base["UC"]["stress"])))
 # surrogate accuracy
 for S, split in [("T", "test"), ("S", "stress")]:

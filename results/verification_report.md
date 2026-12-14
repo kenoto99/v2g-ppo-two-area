@@ -1,8 +1,8 @@
 # Verification report
 
-Generated 2026-12-14 11:01 by `scripts/verify_all.py` (model v4).
+Generated 2026-12-14 11:19 by `scripts/verify_all.py` (model v4).
 
-**Summary: 114 PASS, 0 FAIL.**
+**Summary: 113 PASS, 0 FAIL.**
 
 
 ## 1. Physics and bookkeeping tests (tests/)
@@ -116,7 +116,6 @@ Generated 2026-12-14 11:01 by `scripts/verify_all.py` (model v4).
 | Result | Check | Detail |
 |---|---|---|
 | PASS | table_ablation.tex in manuscript identical to generated file |  |
-| PASS | table_activation.tex in manuscript identical to generated file |  |
 | PASS | table_chained.tex in manuscript identical to generated file |  |
 | PASS | table_clip.tex in manuscript identical to generated file |  |
 | PASS | table_daorho.tex in manuscript identical to generated file |  |

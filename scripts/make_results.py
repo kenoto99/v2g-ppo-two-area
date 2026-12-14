@@ -161,7 +161,7 @@ for split, S in [("test", "T"), ("stress", "S")]:
 cT = {c: cost("test", c).mean() for c in CTRL}
 setm("LadderJoint", cT["DAO"] - cT["JDAO"], 1); setm("LadderJointPct", 100 * (1 - cT["JDAO"] / cT["DAO"]), 1)
 setm("LadderLoop", cT["JDAO"] - cT["JMPC"], 1); setm("LadderLoopPct", 100 * (1 - cT["JMPC"] / cT["JDAO"]), 1)
-setm("LadderLearn", cT["JMPC"] - cT["PPO"], 1); setm("LadderLearnPct", 100 * (1 - cT["PPO"] / cT["JMPC"]), 1)
+setm("LadderLearn", cT["PPO"] - cT["JMPC"], 1); setm("LadderLearnPct", 100 * (cT["PPO"] / cT["JMPC"] - 1), 1)   # positive: PPO above JMPC
 setm("LadderTotal", cT["DAO"] - cT["PPO"], 1)
 mac["NSeed"] = str(NSEED)
 mac["NTest"] = str(len(base["UC"]["test"])); mac["NStress"] = str(len(base["UC"]["stress"]))
