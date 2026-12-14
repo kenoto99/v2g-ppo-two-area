@@ -63,5 +63,5 @@ consecutive-day values.
 
 ## Licence
 
-Code: MIT (see `LICENSE`). Result data and figures: CC BY 4.0. Please cite the paper and this repository (release v4.0; the Zenodo DOI of the first revision is [10.5281/zenodo.23851585](https://doi.org/10.5281/zenodo.23851585), the DOI of v4.0 is added once the release is archived)
+Code: MIT (see `LICENSE`). Result data and figures: CC BY 4.0. Please cite the paper and this repository (release v4.0, Zenodo DOI [10.5281/zenodo.25175208](https://doi.org/10.5281/zenodo.25175208); concept DOI for all versions [10.5281/zenodo.23851584](https://doi.org/10.5281/zenodo.23851584); first revision v3.0.1: [10.5281/zenodo.23851585](https://doi.org/10.5281/zenodo.23851585))
 (`CITATION.cff`).

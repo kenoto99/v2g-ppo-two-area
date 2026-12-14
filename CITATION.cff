@@ -3,7 +3,7 @@ title: "Two-Time-Scale Coordination of Vehicle-to-Grid Voltage Support and Frequ
 message: "If you use this software or data, please cite it as below."
 type: software
 version: 4.0.0
-doi: 10.5281/zenodo.23851585
+doi: 10.5281/zenodo.25175208
 date-released: 2026-12-14
 license: MIT
 repository-code: https://github.com/kenoto99/v2g-ppo-two-area
