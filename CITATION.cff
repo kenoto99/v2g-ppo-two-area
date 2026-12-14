@@ -4,7 +4,7 @@ message: "If you use this software or data, please cite it as below."
 type: software
 version: 4.0.0
 doi: 10.5281/zenodo.23851585
-date-released: 2026-11-01
+date-released: 2026-12-14
 license: MIT
 repository-code: https://github.com/kenoto99/v2g-ppo-two-area
 authors:
