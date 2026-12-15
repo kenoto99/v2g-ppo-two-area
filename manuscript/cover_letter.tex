@@ -5,6 +5,7 @@
 \usepackage{parskip}
 \usepackage{url}
 \input{results_macros.tex}
+\IfFileExists{verify_macros.tex}{\input{verify_macros.tex}}{\newcommand{\VerifyPass}{\textcolor{red}{[N]}}}
 \pagestyle{empty}
 \begin{document}
 
@@ -98,7 +99,7 @@ evaluation protocol, and an unusually complete reproducibility package.
 The energy exchanged by the droop loop is included in the fleet energy
 balance and checked against exact 3600-s simulations; every number in
 the manuscript is recomputed from the raw result files by an
-independent verification script (84 checks); and the code, trained
+independent verification script (\VerifyPass{} checks, all passed); and the code, trained
 policies, result files, checksums, and exact package versions are
 released at \url{https://github.com/kenoto99/v2g-ppo-two-area}
 (release v4.0, archived on Zenodo).
