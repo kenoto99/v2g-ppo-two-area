@@ -9,6 +9,9 @@
 \usepackage{booktabs}
 \usepackage{multirow}
 \usepackage{url}
+\usepackage[hidelinks,bookmarks=false]{hyperref}
+% ORCID iD icon after an author name, linked to the profile (figures/orcid.pdf)
+\newcommand{\orcidlink}[1]{\href{https://orcid.org/#1}{\includegraphics[height=1.5ex]{orcid.pdf}}}
 \graphicspath{{figures/}}
 
 % ------------------------------------------------------------------
@@ -42,14 +45,14 @@
 \author{
 \uppercase{Sontaya Manmai}\authorrefmark{1}
 \IEEEmembership{Student Member, IEEE},
-\uppercase{Prakasit Prabpal}\authorrefmark{2},
-\uppercase{Yuttana Kongjeen}\authorrefmark{3},
-\uppercase{Kulsomsap Yenchamchalit}\authorrefmark{4},
-\uppercase{Somchat Sonasang}\authorrefmark{5}
+\uppercase{Prakasit Prabpal}\authorrefmark{2}\,\orcidlink{0000-0002-2252-744X},
+\uppercase{Yuttana Kongjeen}\authorrefmark{3}\,\orcidlink{0000-0003-4773-4880},
+\uppercase{Kulsomsap Yenchamchalit}\authorrefmark{4}\,\orcidlink{0009-0008-2029-3206},
+\uppercase{Somchat Sonasang}\authorrefmark{5}\,\orcidlink{0000-0002-3261-4547}
 \IEEEmembership{Member, IEEE},
-\uppercase{Kritphon Phanrattanachai}\authorrefmark{6}
+\uppercase{Kritphon Phanrattanachai}\authorrefmark{6}\,\orcidlink{0000-0002-7882-8006}
 \IEEEmembership{Member, IEEE}, and
-\uppercase{Krischonme Bhumkittipich}\authorrefmark{1,$*$}
+\uppercase{Krischonme Bhumkittipich}\authorrefmark{1,$*$}\,\orcidlink{0000-0003-3917-4828}
 \IEEEmembership{Senior Member, IEEE}
 }
 
