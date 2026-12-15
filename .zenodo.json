@@ -4,14 +4,48 @@
   "license": "MIT",
   "version": "4.0.0",
   "creators": [
-    {"name": "Manmai, Sontaya", "affiliation": "Rajamangala University of Technology Thanyaburi"},
-    {"name": "Prabpal, Prakasit", "affiliation": "Udon Thani Technical College"},
-    {"name": "Kongjeen, Yuttana", "affiliation": "Rajamangala University of Technology Isan"},
-    {"name": "Phetphimoon, Wasan", "affiliation": "Kamphaeng Phet Rajabhat University"},
-    {"name": "Yenchamchalit, Kulsomsap", "affiliation": "Thepsatri Rajabhat University"},
-    {"name": "Sonasang, Somchat", "affiliation": "Nakhon Phanom University"},
-    {"name": "Bhumkittipich, Krischonme", "affiliation": "Rajamangala University of Technology Thanyaburi"}
+    {
+      "name": "Manmai, Sontaya",
+      "affiliation": "Rajamangala University of Technology Thanyaburi"
+    },
+    {
+      "name": "Prabpal, Prakasit",
+      "affiliation": "Udon Thani Technical College",
+      "orcid": "0000-0002-2252-744X"
+    },
+    {
+      "name": "Kongjeen, Yuttana",
+      "affiliation": "Rajamangala University of Technology Isan",
+      "orcid": "0000-0003-4773-4880"
+    },
+    {
+      "name": "Yenchamchalit, Kulsomsap",
+      "affiliation": "Thepsatri Rajabhat University",
+      "orcid": "0009-0008-2029-3206"
+    },
+    {
+      "name": "Sonasang, Somchat",
+      "affiliation": "Nakhon Phanom University",
+      "orcid": "0000-0002-3261-4547"
+    },
+    {
+      "name": "Phanrattanachai, Kritphon",
+      "affiliation": "Phetchabun Rajabhat University",
+      "orcid": "0000-0002-7882-8006"
+    },
+    {
+      "name": "Bhumkittipich, Krischonme",
+      "affiliation": "Rajamangala University of Technology Thanyaburi",
+      "orcid": "0000-0003-3917-4828"
+    }
   ],
   "description": "Simulation environment (IEEE 33-bus AC power flow per area, two-area load-frequency control with V2G droop, energy-consistent EV fleet), PPO training and evaluation scripts, trained policies, raw evaluation records, verification suite, and the LaTeX source of the manuscript. See README.md and REPRODUCE.md.",
-  "keywords": ["vehicle-to-grid", "reinforcement learning", "proximal policy optimization", "load-frequency control", "voltage regulation", "IEEE 33-bus"]
+  "keywords": [
+    "vehicle-to-grid",
+    "reinforcement learning",
+    "proximal policy optimization",
+    "load-frequency control",
+    "voltage regulation",
+    "IEEE 33-bus"
+  ]
 }

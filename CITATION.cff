@@ -14,21 +14,27 @@ authors:
   - family-names: Prabpal
     given-names: Prakasit
     affiliation: Udon Thani Technical College
+    orcid: https://orcid.org/0000-0002-2252-744X
   - family-names: Kongjeen
     given-names: Yuttana
     affiliation: Rajamangala University of Technology Isan
-  - family-names: Phetphimoon
-    given-names: Wasan
-    affiliation: Kamphaeng Phet Rajabhat University
+    orcid: https://orcid.org/0000-0003-4773-4880
   - family-names: Yenchamchalit
     given-names: Kulsomsap
     affiliation: Thepsatri Rajabhat University
+    orcid: https://orcid.org/0009-0008-2029-3206
   - family-names: Sonasang
     given-names: Somchat
     affiliation: Nakhon Phanom University
+    orcid: https://orcid.org/0000-0002-3261-4547
+  - family-names: Phanrattanachai
+    given-names: Kritphon
+    affiliation: Phetchabun Rajabhat University
+    orcid: https://orcid.org/0000-0002-7882-8006
   - family-names: Bhumkittipich
     given-names: Krischonme
     affiliation: Rajamangala University of Technology Thanyaburi
+    orcid: https://orcid.org/0000-0003-3917-4828
 keywords:
   - vehicle-to-grid
   - reinforcement learning
