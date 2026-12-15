@@ -100,7 +100,7 @@ sed -i 's/\\input{sec_\(abstract\|intro_methods\|results\).tex}/\\input{diffrev\
 cat > diffrev/legend.tex <<'EOT'
 \noindent\fbox{\parbox{0.96\columnwidth}{\footnotesize\textbf{Markup of this highlighted copy.} Text added or changed since the submitted version is coloured by the review that prompted it: {\color{revR1}blue = Reviewer~1}, {\color{revR2}orange = Reviewer~2}, {\color{revRB}purple = both reviewers}, {\color{revRA}green = other edits by the authors}. Deleted text is not shown; the response document lists every change. Changed equations, and the tables and figures regenerated from the new experiments, are left in black.}}\par\medskip
 EOT
-sed -i '1i \\\\input{diffrev/legend.tex}' diffrev/sec_intro_methods.tex
+# legend box removed at the authors' request (colour key is given in the response letter)
 sed 's/\\newcommand/\\providecommand/' $BASE/results_macros.tex > diffrev/old_macros.tex
 cat > diffrev/preamble_rev.tex <<'EOT'
 \definecolor{revR1}{rgb}{0.00,0.35,0.80}
