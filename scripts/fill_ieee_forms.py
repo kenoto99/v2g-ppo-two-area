@@ -137,8 +137,8 @@ set_runs(P[11], [("We are uploading (a) our point-by-point response to the comme
                   "orange = Reviewer 2, purple = both, green = other author edits; deleted text is not shown) (as "
                   "\u201cHighlighted PDF\u201d), and (c) a clean updated manuscript without highlights (\u201cMain Manuscript\u201d, "
                   "LaTeX source and PDF).", False, None)])
-set_runs(P[15], [("Kritphon Phanrattanachai (submitting author), on behalf of all authors; corresponding author: "
-                  "Krischonme Bhumkittipich (krischonme.b@en.rmutt.ac.th)", False, None)])
+set_runs(P[15], [("Krischonme Bhumkittipich (corresponding author), on behalf of all authors "
+                  "(krischonme.b@en.rmutt.ac.th)", False, None)])
 # summary of changes after the uploading paragraph (P11), before "Best regards"
 anchor = P[11]
 anchor = insert_after(anchor, [("", False, None)])
