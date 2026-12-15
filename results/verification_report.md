@@ -1,6 +1,6 @@
 # Verification report
 
-Generated 2026-12-14 16:46 by `scripts/verify_all.py` (model v4).
+Generated 2026-12-15 11:07 by `scripts/verify_all.py` (model v4).
 
 **Summary: 113 PASS, 0 FAIL.**
 
