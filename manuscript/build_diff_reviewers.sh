@@ -53,6 +53,7 @@ MAP = {
   (r"\\subsection\{Limitations\}", "RB"),
   (r"\\section\{Conclusion\}", "RB"),
   (r"\\section\*\{Data and Code", "RA"),
+  (r"\\section\*\{Use of Artificial", "RA"),
  ],
 }
 for f, anchors in MAP.items():
